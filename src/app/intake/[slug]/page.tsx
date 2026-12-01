@@ -1,0 +1,1229 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import {
+  Camera,
+  CheckCircle2,
+  AlertTriangle,
+  FileCheck2,
+  Sparkles,
+  ArrowRight,
+  ArrowLeft,
+  HeartHandshake,
+} from "lucide-react";
+import { useLocale } from "@/components/LocaleProvider";
+import { STYLE_PRESET_LABELS } from "@/lib/i18n";
+import { BREED_OPTIONS, guessBreedFromImageHint } from "@/lib/breeds";
+import { SignaturePad } from "@/components/SignaturePad";
+import {
+  CoatAssessment,
+  Locale,
+  MattingRisk,
+  SalonConfig,
+  StylePreset,
+  VaccineRecord,
+} from "@/lib/types";
+
+const SAMPLE_DOGS = [
+  {
+    key: "boba",
+    label: "Boba · Goldendoodle",
+    img: "/images/boba.jpg",
+    petName: "Boba",
+    breedId: "goldendoodle",
+    weightLbs: 38,
+    ageYears: 3,
+    weeksSinceLastGroom: 10,
+    brushFrequency: "rarely" as const,
+  },
+  {
+    key: "mochi",
+    label: "Mochi · Toy Poodle",
+    img: "/images/mochi.jpg",
+    petName: "Mochi",
+    breedId: "toy_poodle",
+    weightLbs: 8,
+    ageYears: 2,
+    weeksSinceLastGroom: 5,
+    brushFrequency: "daily" as const,
+  },
+  {
+    key: "yuzu",
+    label: "Yuzu · Senior Maltese",
+    img: "/images/yuzu.jpg",
+    petName: "Yuzu",
+    breedId: "maltese",
+    weightLbs: 9,
+    ageYears: 12,
+    weeksSinceLastGroom: 6,
+    brushFrequency: "weekly" as const,
+  },
+];
+
+const STYLE_PRESETS: StylePreset[] = [
+  "asian_teddy",
+  "japanese_round",
+  "breed_standard",
+  "comfort_short",
+  "bath_tidy",
+];
+
+// Warm, zero-shame messaging shown ONLY to Pet Parents (blunt risk badges stay in Groomer Desk)
+function getOwnerFriendlyCoatMessage(risk: MattingRisk, locale: Locale, extraMin: number) {
+  if (risk === "high") {
+    return {
+      badge:
+        locale === "zh"
+          ? "需要温柔加时护理"
+          : locale === "ja"
+            ? "じっくり優しいケア枠"
+            : locale === "ko"
+              ? "부드러운 집중 케어 추천"
+              : "Extra-TLC Fluffy Coat",
+      note:
+        locale === "zh"
+          ? `检测到毛发较厚或较久未修剪，美容师将为您多预留约 ${extraMin} 分钟进行温柔梳理。若贴近皮肤处有紧绷毛结，我们会在到店时与您当面沟通最舒适的修剪长度，确保宝贝全程轻松无痛。`
+          : locale === "ja"
+            ? `ふんわりボリュームのある被毛のため、トリマーが約${extraMin}分の優しいケア枠を確保いたします。皮膚近くに絡まりがある場合は、お預かり時に負担の少ない長さを一緒にご相談いたします。`
+            : locale === "ko"
+              ? `풍성한 모질과 미용 주기를 고려해 약 ${extraMin}분의 부드러운 집중 케어 시간을 여유 있게 배정해 드립니다. 피부 가까이 엉킴이 있는 경우 방문 시 가장 편안한 길이를 함께 상의해 드려요.`
+              : `Your stylist will reserve an extra ~${extraMin} min of gentle coat-care time so your pup stays completely relaxed. If any tight knots sit close to the skin, we'll always chat with you first at drop-off to pick the most comfortable length.`,
+    };
+  }
+  if (risk === "moderate") {
+    return {
+      badge:
+        locale === "zh"
+          ? "建议轻柔顺毛加时"
+          : locale === "ja"
+            ? "優しいブラッシング枠"
+            : locale === "ko"
+              ? "가벼운 브러싱 케어"
+              : "Gentle Detangling Care",
+      note:
+        locale === "zh"
+          ? `我们会多预留约 ${extraMin} 分钟细心梳理耳后与胸背带常摩擦的部位，让造型更加蓬松顺滑。`
+          : locale === "ja"
+            ? `耳裏やハーネス周りを丁寧にほぐすため、約${extraMin}分のゆとりを確保いたします。`
+            : locale === "ko"
+              ? `귀 뒤와 하네스 부위를 부드럽게 정리할 수 있도록 약 ${extraMin}분의 여유 시간을 확보해 드립니다.`
+              : `We'll include an extra ~${extraMin} min of gentle brushing around ears and harness areas to keep the coat silky and comfortable.`,
+    };
+  }
+  return {
+    badge:
+      locale === "zh"
+        ? "毛况极佳 · 适合精致造型"
+        : locale === "ja"
+          ? "被毛状態良好・スタイル対応可"
+          : locale === "ko"
+            ? "모질 상태 최상 · 스타일링 추천"
+            : "Plush & Styling-Ready",
+    note:
+      locale === "zh"
+        ? "宝贝毛发状态非常健康蓬松，标准时段即可完成您心仪的日韩精致造型！"
+        : locale === "ja"
+          ? "とても綺麗な被毛状態です。通常枠でご希望のスタイルを丁寧に仕上げられます！"
+          : locale === "ko"
+            ? "모질 관리가 아주 잘 되어 있어요! 기본 타임으로 원하시는 스타일을 예쁘게 완성할 수 있습니다."
+            : "Your pup's coat looks wonderfully maintained and ready for your preferred styling in a standard appointment window.",
+  };
+}
+
+export default function IntakePage() {
+  const params = useParams<{ slug: string }>();
+  const slug = params?.slug || "kumo-atelier";
+  const { locale, t } = useLocale();
+
+  const [salon, setSalon] = useState<SalonConfig | null>(null);
+  const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
+
+  // Step 1: Photo-First Coat & Auto-Detected Breed
+  const [coatPhotoUrl, setCoatPhotoUrl] = useState<string>("/images/boba.jpg");
+  const [autoDetectedTag, setAutoDetectedTag] = useState<string>("Goldendoodle");
+  const [petName, setPetName] = useState("Boba");
+  const [breedId, setBreedId] = useState("goldendoodle");
+  const [weightLbs, setWeightLbs] = useState(38);
+  const [ageYears, setAgeYears] = useState(3);
+  const [weeksSinceLastGroom, setWeeksSinceLastGroom] = useState(10);
+  const [brushFrequency, setBrushFrequency] = useState<"daily" | "weekly" | "rarely">(
+    "rarely"
+  );
+  const [analyzing, setAnalyzing] = useState(false);
+  const [assessment, setAssessment] = useState<CoatAssessment | null>(null);
+
+  // Step 2: Style & Temperament
+  const [preset, setPreset] = useState<StylePreset>("asian_teddy");
+  const [bodyLength, setBodyLength] = useState("1/2 inch plush trim (or comfort length)");
+  const [facePreference, setFacePreference] = useState("Soft rounded teddy bear face");
+  const [earPreference, setEarPreference] = useState("Fluffy rounded ears");
+  const [keepWhiskers, setKeepWhiskers] = useState(true);
+  const [customNotes, setCustomNotes] = useState("");
+  const [isSenior, setIsSenior] = useState(false);
+  const [isAnxious, setIsAnxious] = useState(false);
+  const [dryerSensitive, setDryerSensitive] = useState(true);
+  const [pawSensitive, setPawSensitive] = useState(false);
+  const [reactiveToDogs, setReactiveToDogs] = useState(false);
+  const [medicalNotes, setMedicalNotes] = useState("");
+
+  // Step 3: Vaccines
+  const [verifyingVaccine, setVerifyingVaccine] = useState(false);
+  const [vaccine, setVaccine] = useState<VaccineRecord>({
+    status: "missing",
+    clinicName: "",
+    rabiesExpiry: "",
+    dhppExpiry: "",
+    bordetellaExpiry: "",
+    confidence: 0,
+    providerUsed: "demo",
+  });
+
+  // Step 4: Waiver & Submit
+  const [ownerName, setOwnerName] = useState("");
+  const [ownerPhone, setOwnerPhone] = useState("");
+  const [ownerEmail, setOwnerEmail] = useState("");
+  const [preferredDate, setPreferredDate] = useState("Sat, Dec 12 · 10:00 AM");
+  const [acceptedMatting, setAcceptedMatting] = useState(true);
+  const [acceptedSenior, setAcceptedSenior] = useState(true);
+  const [acceptedCancel, setAcceptedCancel] = useState(true);
+  const [signatureDataUrl, setSignatureDataUrl] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [submittedId, setSubmittedId] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const selectedBreedObj =
+    BREED_OPTIONS.find((b) => b.id === breedId) || BREED_OPTIONS[0];
+  const breedDisplayName = selectedBreedObj.label.en;
+
+  useEffect(() => {
+    fetch("/api/salon")
+      .then((r) => r.json())
+      .then((d) => {
+        if (d.salon) setSalon(d.salon);
+      })
+      .catch(() => {});
+  }, []);
+
+  const loadSampleDog = (sample: (typeof SAMPLE_DOGS)[number]) => {
+    setCoatPhotoUrl(sample.img);
+    setPetName(sample.petName);
+    setBreedId(sample.breedId);
+    const matched = BREED_OPTIONS.find((b) => b.id === sample.breedId);
+    setAutoDetectedTag(matched ? matched.label[locale] : sample.breedId);
+    setWeightLbs(sample.weightLbs);
+    setAgeYears(sample.ageYears);
+    setWeeksSinceLastGroom(sample.weeksSinceLastGroom);
+    setBrushFrequency(sample.brushFrequency);
+    setIsSenior(sample.ageYears >= 9);
+    setAssessment(null);
+  };
+
+  const handleCoatFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const guessed = guessBreedFromImageHint(file.name);
+    setBreedId(guessed.id);
+    setWeightLbs(guessed.defaultWeightLbs);
+    setAutoDetectedTag(guessed.label[locale]);
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        setCoatPhotoUrl(reader.result);
+        setAssessment(null);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const runCoatAnalysis = async () => {
+    setAnalyzing(true);
+    setErrorMsg(null);
+    try {
+      const res = await fetch("/api/analyze-coat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          breed: breedDisplayName,
+          weightLbs,
+          ageYears,
+          weeksSinceLastGroom,
+          brushFrequency,
+          imageDataUrl: coatPhotoUrl.startsWith("data:") ? coatPhotoUrl : undefined,
+        }),
+      });
+      const data = await res.json();
+      if (data.assessment) {
+        setAssessment(data.assessment);
+      }
+    } catch {
+      setErrorMsg("Could not run coat check. Please retry.");
+    } finally {
+      setAnalyzing(false);
+    }
+  };
+
+  const runVaccineVerification = async (imageDataUrl?: string) => {
+    setVerifyingVaccine(true);
+    try {
+      const res = await fetch("/api/verify-vaccine", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ imageDataUrl }),
+      });
+      const data = await res.json();
+      if (data.vaccine) {
+        setVaccine(data.vaccine);
+      }
+    } finally {
+      setVerifyingVaccine(false);
+    }
+  };
+
+  const handleVaccineFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        runVaccineVerification(reader.result);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleSubmitAll = async () => {
+    setErrorMsg(null);
+    if (!ownerName.trim() || !ownerPhone.trim()) {
+      setErrorMsg(
+        locale === "zh"
+          ? "请填写家长姓名和手机号码。"
+          : "Please enter your name and mobile number."
+      );
+      return;
+    }
+    if (!acceptedMatting || !acceptedCancel) {
+      setErrorMsg(
+        locale === "zh"
+          ? "请勾选开结条款和取消政策。"
+          : "Please accept the coat-care and cancellation clauses."
+      );
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      let finalAssessment = assessment;
+      if (!finalAssessment) {
+        const resA = await fetch("/api/analyze-coat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            breed: breedDisplayName,
+            weightLbs,
+            ageYears,
+            weeksSinceLastGroom,
+            brushFrequency,
+          }),
+        });
+        const dataA = await resA.json();
+        finalAssessment = dataA.assessment;
+      }
+
+      const res = await fetch("/api/intakes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          salonSlug: slug,
+          clientLocale: locale,
+          ownerName,
+          ownerPhone,
+          ownerEmail,
+          preferredDate,
+          petName,
+          petBreed: breedDisplayName,
+          petWeightLbs: weightLbs,
+          petAgeYears: ageYears,
+          weeksSinceLastGroom,
+          brushFrequency,
+          coatPhotoUrl,
+          assessment: finalAssessment,
+          temperament: {
+            isSenior,
+            isAnxious,
+            dryerSensitive,
+            pawSensitive,
+            reactiveToDogs,
+            medicalNotes,
+          },
+          styleSpec: {
+            preset,
+            bodyLength,
+            facePreference,
+            earPreference,
+            keepWhiskers,
+            customNotes,
+          },
+          vaccine,
+          waiver: {
+            signedByName: ownerName,
+            signatureDataUrl,
+            acceptedMattingClause: acceptedMatting,
+            acceptedSeniorClause: isSenior ? acceptedSenior : false,
+            acceptedCancellationClause: acceptedCancel,
+          },
+        }),
+      });
+      const data = await res.json();
+      if (data.intake?.id) {
+        setSubmittedId(data.intake.id);
+      }
+    } catch {
+      setErrorMsg("Submission failed. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  if (submittedId) {
+    return (
+      <section className="intake-shell">
+        <div className="container-narrow">
+          <div
+            className="surface-card"
+            style={{ padding: "42px 34px", textAlign: "center" }}
+          >
+            <CheckCircle2
+              size={46}
+              color="var(--sage)"
+              style={{ margin: "0 auto 14px" }}
+            />
+            <h1 className="section-title">{t.intake.successTitle}</h1>
+            <p
+              className="lead-copy"
+              style={{ margin: "12px auto 26px", maxWidth: 520 }}
+            >
+              {t.intake.successSubtitle}
+            </p>
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "center",
+                gap: 12,
+                flexWrap: "wrap",
+              }}
+            >
+              <Link
+                href={`/dashboard?selected=${submittedId}`}
+                className="btn btn-accent"
+                id="success-view-dashboard"
+              >
+                {t.intake.viewInDashboard}
+                <ArrowRight size={16} />
+              </Link>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => {
+                  setSubmittedId(null);
+                  setStep(1);
+                }}
+              >
+                {t.intake.submitAnother}
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  const ownerFriendly = assessment
+    ? getOwnerFriendlyCoatMessage(
+        assessment.mattingRisk,
+        locale,
+        assessment.extraDematMinutes
+      )
+    : null;
+
+  return (
+    <section className="intake-shell">
+      <div className="container-narrow">
+        <div style={{ marginBottom: 8 }}>
+          <h1 className="section-title" style={{ marginTop: 4 }}>
+            {t.intake.title}
+          </h1>
+          <p style={{ color: "var(--ink-secondary)", marginTop: 6, fontSize: "0.95rem" }}>
+            {t.intake.subtitle}
+          </p>
+        </div>
+
+        <div className="stepper" role="tablist">
+          {[
+            { num: 1 as const, label: t.intake.step1 },
+            { num: 2 as const, label: t.intake.step2 },
+            { num: 3 as const, label: t.intake.step3 },
+            { num: 4 as const, label: t.intake.step4 },
+          ].map((s) => (
+            <button
+              key={s.num}
+              type="button"
+              onClick={() => setStep(s.num)}
+              className={`step-tab${step === s.num ? " active" : step > s.num ? " done" : ""}`}
+              id={`intake-step-tab-${s.num}`}
+            >
+              {s.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="surface-card" style={{ padding: "28px 28px 32px" }}>
+          {step === 1 && (
+            <div style={{ display: "flex", flexDirection: "column", gap: 22 }}>
+              {/* Photo-First Upload */}
+              <label className="upload-dropzone" htmlFor="coat-photo-input">
+                <input
+                  id="coat-photo-input"
+                  type="file"
+                  accept="image/*"
+                  style={{ display: "none" }}
+                  onChange={handleCoatFileChange}
+                />
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 18,
+                    justifyContent: "center",
+                    flexWrap: "wrap",
+                  }}
+                >
+                  {coatPhotoUrl && (
+                    <img
+                      src={coatPhotoUrl}
+                      alt="Uploaded pet coat"
+                      style={{
+                        width: 136,
+                        height: 102,
+                        borderRadius: 12,
+                        objectFit: "cover",
+                        border: "1px solid var(--border-hairline)",
+                      }}
+                    />
+                  )}
+                  <div style={{ textAlign: "left" }}>
+                    <div
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 8,
+                        fontWeight: 600,
+                      }}
+                    >
+                      <Camera size={17} color="var(--accent)" />
+                      {t.intake.uploadCoatLabel}
+                    </div>
+                    <div
+                      style={{
+                        fontSize: "0.82rem",
+                        color: "var(--ink-muted)",
+                        marginTop: 4,
+                      }}
+                    >
+                      {t.intake.uploadCoatHint}
+                    </div>
+                    {autoDetectedTag && (
+                      <div style={{ marginTop: 8 }}>
+                        <span className="badge badge-sage">
+                          <Sparkles size={12} />
+                          {locale === "zh"
+                            ? `AI 识别犬种：${autoDetectedTag}`
+                            : locale === "ja"
+                              ? `AI 判定犬種：${autoDetectedTag}`
+                              : locale === "ko"
+                                ? `AI 자동 인식 견종: ${autoDetectedTag}`
+                                : `AI Detected from Photo: ${autoDetectedTag}`}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </label>
+
+              <div>
+                <div
+                  style={{
+                    fontSize: "0.82rem",
+                    fontWeight: 600,
+                    color: "var(--ink-muted)",
+                  }}
+                >
+                  {t.intake.quickSamples}
+                </div>
+                <div className="sample-strip">
+                  {SAMPLE_DOGS.map((s) => (
+                    <button
+                      key={s.key}
+                      type="button"
+                      className="sample-chip"
+                      id={`sample-dog-${s.key}`}
+                      onClick={() => loadSampleDog(s)}
+                    >
+                      <img src={s.img} alt={s.petName} />
+                      <span>{s.label}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Popular Breed Quick-Tap Chips */}
+              <div>
+                <div
+                  style={{
+                    fontSize: "0.82rem",
+                    fontWeight: 600,
+                    color: "var(--ink-primary)",
+                    marginBottom: 8,
+                  }}
+                >
+                  {t.intake.breed}
+                </div>
+                <div
+                  style={{
+                    display: "flex",
+                    flexWrap: "wrap",
+                    gap: 6,
+                    marginBottom: 10,
+                  }}
+                >
+                  {BREED_OPTIONS.filter((b) => b.popular).map((b) => (
+                    <button
+                      key={b.id}
+                      type="button"
+                      onClick={() => {
+                        setBreedId(b.id);
+                        setWeightLbs(b.defaultWeightLbs);
+                        setAutoDetectedTag(b.label[locale]);
+                        setAssessment(null);
+                      }}
+                      className={`btn btn-sm ${
+                        breedId === b.id ? "btn-primary" : "btn-secondary"
+                      }`}
+                      style={{ padding: "5px 12px", fontSize: "0.78rem" }}
+                    >
+                      {b.label[locale]}
+                    </button>
+                  ))}
+                </div>
+                <select
+                  id="pet-breed-select"
+                  className="select"
+                  value={breedId}
+                  onChange={(e) => {
+                    const next = BREED_OPTIONS.find((b) => b.id === e.target.value);
+                    setBreedId(e.target.value);
+                    if (next) {
+                      setWeightLbs(next.defaultWeightLbs);
+                      setAutoDetectedTag(next.label[locale]);
+                    }
+                    setAssessment(null);
+                  }}
+                >
+                  {BREED_OPTIONS.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.label[locale]}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="field-grid">
+                <div className="field">
+                  <label htmlFor="pet-name">{t.intake.petName}</label>
+                  <input
+                    id="pet-name"
+                    className="input"
+                    value={petName}
+                    onChange={(e) => setPetName(e.target.value)}
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="pet-weight">{t.intake.weightLbs}</label>
+                  <input
+                    id="pet-weight"
+                    type="number"
+                    min={2}
+                    max={180}
+                    className="input"
+                    value={weightLbs}
+                    onChange={(e) => {
+                      setWeightLbs(Number(e.target.value));
+                      setAssessment(null);
+                    }}
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="pet-age">{t.intake.ageYears}</label>
+                  <input
+                    id="pet-age"
+                    type="number"
+                    min={0}
+                    max={22}
+                    className="input"
+                    value={ageYears}
+                    onChange={(e) => {
+                      const val = Number(e.target.value);
+                      setAgeYears(val);
+                      setIsSenior(val >= 9);
+                      setAssessment(null);
+                    }}
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="pet-weeks">{t.intake.lastGroomWeeks}</label>
+                  <input
+                    id="pet-weeks"
+                    type="number"
+                    min={1}
+                    max={52}
+                    className="input"
+                    value={weeksSinceLastGroom}
+                    onChange={(e) => {
+                      setWeeksSinceLastGroom(Number(e.target.value));
+                      setAssessment(null);
+                    }}
+                  />
+                </div>
+                <div className="field" style={{ gridColumn: "1 / -1" }}>
+                  <label htmlFor="pet-brush">{t.intake.brushFreq}</label>
+                  <select
+                    id="pet-brush"
+                    className="select"
+                    value={brushFrequency}
+                    onChange={(e) => {
+                      setBrushFrequency(
+                        e.target.value as "daily" | "weekly" | "rarely"
+                      );
+                      setAssessment(null);
+                    }}
+                  >
+                    <option value="daily">{t.intake.brushDaily}</option>
+                    <option value="weekly">{t.intake.brushWeekly}</option>
+                    <option value="rarely">{t.intake.brushRarely}</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <button
+                  type="button"
+                  className="btn btn-accent"
+                  id="run-coat-analysis-btn"
+                  disabled={analyzing}
+                  onClick={runCoatAnalysis}
+                >
+                  <Sparkles size={16} />
+                  {analyzing ? t.intake.analyzing : t.intake.analyzeBtn}
+                </button>
+              </div>
+
+              {/* Warm, non-judgmental Owner Coat Care Estimate */}
+              {assessment && ownerFriendly && (
+                <div
+                  className="surface-muted"
+                  style={{
+                    padding: 20,
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: 14,
+                  }}
+                >
+                  <div
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      flexWrap: "wrap",
+                      gap: 10,
+                    }}
+                  >
+                    <strong
+                      style={{
+                        fontSize: "0.96rem",
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 8,
+                      }}
+                    >
+                      <HeartHandshake size={17} color="var(--accent)" />
+                      {t.intake.assessmentTitle}
+                    </strong>
+                    <span
+                      className={`badge ${
+                        assessment.mattingRisk === "low" ? "badge-sage" : "badge-amber"
+                      }`}
+                    >
+                      {ownerFriendly.badge}
+                    </span>
+                  </div>
+
+                  <div
+                    style={{
+                      display: "grid",
+                      gridTemplateColumns: "repeat(2, 1fr)",
+                      gap: 12,
+                    }}
+                  >
+                    <div className="info-block" style={{ padding: 12 }}>
+                      <div style={{ fontSize: "0.75rem", color: "var(--ink-muted)" }}>
+                        {t.intake.estPrice}
+                      </div>
+                      <div style={{ fontWeight: 700, fontSize: "1.1rem", marginTop: 2 }}>
+                        ${assessment.estimatedPriceMinCAD}–${assessment.estimatedPriceMaxCAD}{" "}
+                        {salon?.currency || "CAD"}
+                      </div>
+                    </div>
+                    <div className="info-block" style={{ padding: 12 }}>
+                      <div style={{ fontSize: "0.75rem", color: "var(--ink-muted)" }}>
+                        {t.intake.estTime}
+                      </div>
+                      <div style={{ fontWeight: 700, fontSize: "1.1rem", marginTop: 2 }}>
+                        ~{Math.round(assessment.estimatedMinutes / 15) * 15} min
+                      </div>
+                    </div>
+                  </div>
+
+                  <p style={{ fontSize: "0.9rem", color: "var(--ink-secondary)" }}>
+                    {ownerFriendly.note}
+                  </p>
+                </div>
+              )}
+
+              <div style={{ display: "flex", justifyContent: "flex-end" }}>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  id="step1-continue-btn"
+                  onClick={async () => {
+                    if (!assessment) await runCoatAnalysis();
+                    setStep(2);
+                  }}
+                >
+                  {t.intake.continue}
+                  <ArrowRight size={16} />
+                </button>
+              </div>
+            </div>
+          )}
+
+          {step === 2 && (
+            <div style={{ display: "flex", flexDirection: "column", gap: 22 }}>
+              <div>
+                <h2 className="card-title">{t.intake.styleTitle}</h2>
+                <div className="preset-grid" style={{ marginTop: 14 }}>
+                  {STYLE_PRESETS.map((key) => {
+                    const info = STYLE_PRESET_LABELS[key][locale];
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        className={`preset-option${preset === key ? " selected" : ""}`}
+                        onClick={() => setPreset(key)}
+                      >
+                        <div style={{ fontWeight: 600, fontSize: "0.94rem" }}>
+                          {info.title}
+                        </div>
+                        <div
+                          style={{
+                            fontSize: "0.82rem",
+                            color: "var(--ink-secondary)",
+                            marginTop: 4,
+                          }}
+                        >
+                          {info.desc}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="field-grid">
+                <div className="field">
+                  <label>{t.intake.bodyLength}</label>
+                  <input
+                    className="input"
+                    value={bodyLength}
+                    onChange={(e) => setBodyLength(e.target.value)}
+                  />
+                </div>
+                <div className="field">
+                  <label>{t.intake.facePref}</label>
+                  <input
+                    className="input"
+                    value={facePreference}
+                    onChange={(e) => setFacePreference(e.target.value)}
+                  />
+                </div>
+                <div className="field">
+                  <label>{t.intake.earPref}</label>
+                  <input
+                    className="input"
+                    value={earPreference}
+                    onChange={(e) => setEarPreference(e.target.value)}
+                  />
+                </div>
+                <div className="field" style={{ justifyContent: "flex-end" }}>
+                  <label className="check-row">
+                    <input
+                      type="checkbox"
+                      checked={keepWhiskers}
+                      onChange={(e) => setKeepWhiskers(e.target.checked)}
+                    />
+                    <span>{t.intake.keepWhiskers}</span>
+                  </label>
+                </div>
+              </div>
+
+              <div className="field">
+                <label>{t.intake.customNotes}</label>
+                <textarea
+                  className="textarea"
+                  placeholder={t.intake.customNotesPlaceholder}
+                  value={customNotes}
+                  onChange={(e) => setCustomNotes(e.target.value)}
+                />
+              </div>
+
+              <div>
+                <h2 className="card-title" style={{ marginBottom: 12 }}>
+                  {t.intake.temperamentTitle}
+                </h2>
+                <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                  <label className="check-row">
+                    <input
+                      type="checkbox"
+                      checked={isSenior}
+                      onChange={(e) => setIsSenior(e.target.checked)}
+                    />
+                    <span>{t.intake.flagSenior}</span>
+                  </label>
+                  <label className="check-row">
+                    <input
+                      type="checkbox"
+                      checked={isAnxious}
+                      onChange={(e) => setIsAnxious(e.target.checked)}
+                    />
+                    <span>{t.intake.flagAnxious}</span>
+                  </label>
+                  <label className="check-row">
+                    <input
+                      type="checkbox"
+                      checked={dryerSensitive}
+                      onChange={(e) => setDryerSensitive(e.target.checked)}
+                    />
+                    <span>{t.intake.flagDryer}</span>
+                  </label>
+                  <label className="check-row">
+                    <input
+                      type="checkbox"
+                      checked={pawSensitive}
+                      onChange={(e) => setPawSensitive(e.target.checked)}
+                    />
+                    <span>{t.intake.flagPaws}</span>
+                  </label>
+                  <label className="check-row">
+                    <input
+                      type="checkbox"
+                      checked={reactiveToDogs}
+                      onChange={(e) => setReactiveToDogs(e.target.checked)}
+                    />
+                    <span>{t.intake.flagReactive}</span>
+                  </label>
+                </div>
+              </div>
+
+              <div className="field">
+                <label>{t.intake.medicalNotes}</label>
+                <input
+                  className="input"
+                  value={medicalNotes}
+                  onChange={(e) => setMedicalNotes(e.target.value)}
+                />
+              </div>
+
+              <div style={{ display: "flex", justifyContent: "space-between" }}>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => setStep(1)}
+                >
+                  <ArrowLeft size={16} />
+                  {t.intake.back}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  id="step2-continue-btn"
+                  onClick={() => setStep(3)}
+                >
+                  {t.intake.continue}
+                  <ArrowRight size={16} />
+                </button>
+              </div>
+            </div>
+          )}
+
+          {step === 3 && (
+            <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+              <div>
+                <h2 className="card-title">{t.intake.vaccineTitle}</h2>
+                <p style={{ color: "var(--ink-secondary)", fontSize: "0.92rem", marginTop: 4 }}>
+                  {t.intake.vaccineSubtitle}
+                </p>
+              </div>
+
+              <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
+                <label className="btn btn-accent" htmlFor="vaccine-file-input">
+                  <input
+                    id="vaccine-file-input"
+                    type="file"
+                    accept="image/*"
+                    style={{ display: "none" }}
+                    onChange={handleVaccineFileChange}
+                  />
+                  <FileCheck2 size={16} />
+                  {t.intake.uploadVaccineBtn}
+                </label>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  id="sample-vaccine-btn"
+                  disabled={verifyingVaccine}
+                  onClick={() => runVaccineVerification()}
+                >
+                  <Sparkles size={15} />
+                  {verifyingVaccine
+                    ? t.intake.verifyingVaccine
+                    : t.intake.useSampleVaccine}
+                </button>
+              </div>
+
+              {vaccine.status !== "missing" && (
+                <div className="surface-muted" style={{ padding: 20 }}>
+                  <div
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      marginBottom: 12,
+                    }}
+                  >
+                    <strong>{vaccine.clinicName}</strong>
+                    <span className="badge badge-sage">
+                      <CheckCircle2 size={14} />
+                      OCR Verified ({Math.round(vaccine.confidence * 100)}%)
+                    </span>
+                  </div>
+                  <div className="field-grid">
+                    <div>
+                      <div style={{ fontSize: "0.78rem", color: "var(--ink-muted)" }}>
+                        Rabies Expiry
+                      </div>
+                      <div style={{ fontWeight: 600 }}>{vaccine.rabiesExpiry}</div>
+                    </div>
+                    <div>
+                      <div style={{ fontSize: "0.78rem", color: "var(--ink-muted)" }}>
+                        DHPP / Core Expiry
+                      </div>
+                      <div style={{ fontWeight: 600 }}>{vaccine.dhppExpiry}</div>
+                    </div>
+                    <div>
+                      <div style={{ fontSize: "0.78rem", color: "var(--ink-muted)" }}>
+                        Bordetella Expiry
+                      </div>
+                      <div style={{ fontWeight: 600 }}>{vaccine.bordetellaExpiry}</div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              <div style={{ display: "flex", justifyContent: "space-between", marginTop: 8 }}>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => setStep(2)}
+                >
+                  <ArrowLeft size={16} />
+                  {t.intake.back}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  id="step3-continue-btn"
+                  onClick={() => setStep(4)}
+                >
+                  {vaccine.status === "missing" ? t.intake.skipVaccine : t.intake.continue}
+                  <ArrowRight size={16} />
+                </button>
+              </div>
+            </div>
+          )}
+
+          {step === 4 && (
+            <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+              <div>
+                <h2 className="card-title">{t.intake.waiverTitle}</h2>
+                <p style={{ color: "var(--ink-secondary)", fontSize: "0.92rem", marginTop: 4 }}>
+                  {t.intake.waiverSubtitle}
+                </p>
+              </div>
+
+              <div className="field-grid">
+                <div className="field">
+                  <label htmlFor="owner-name">{t.intake.ownerName}</label>
+                  <input
+                    id="owner-name"
+                    className="input"
+                    placeholder="e.g. Alex Chen"
+                    value={ownerName}
+                    onChange={(e) => setOwnerName(e.target.value)}
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="owner-phone">{t.intake.ownerPhone}</label>
+                  <input
+                    id="owner-phone"
+                    className="input"
+                    placeholder="(604) 555-0123"
+                    value={ownerPhone}
+                    onChange={(e) => setOwnerPhone(e.target.value)}
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="owner-email">{t.intake.ownerEmail}</label>
+                  <input
+                    id="owner-email"
+                    className="input"
+                    placeholder="alex@example.ca"
+                    value={ownerEmail}
+                    onChange={(e) => setOwnerEmail(e.target.value)}
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="preferred-date">{t.intake.preferredDate}</label>
+                  <input
+                    id="preferred-date"
+                    className="input"
+                    value={preferredDate}
+                    onChange={(e) => setPreferredDate(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                <label className="check-row">
+                  <input
+                    type="checkbox"
+                    checked={acceptedMatting}
+                    onChange={(e) => setAcceptedMatting(e.target.checked)}
+                  />
+                  <span>{t.intake.clauseMatting}</span>
+                </label>
+                {isSenior && (
+                  <label className="check-row">
+                    <input
+                      type="checkbox"
+                      checked={acceptedSenior}
+                      onChange={(e) => setAcceptedSenior(e.target.checked)}
+                    />
+                    <span>{t.intake.clauseSenior}</span>
+                  </label>
+                )}
+                <label className="check-row">
+                  <input
+                    type="checkbox"
+                    checked={acceptedCancel}
+                    onChange={(e) => setAcceptedCancel(e.target.checked)}
+                  />
+                  <span>{t.intake.clauseCancel}</span>
+                </label>
+              </div>
+
+              <SignaturePad
+                onChange={setSignatureDataUrl}
+                hintLabel={t.intake.signBelow}
+                clearLabel={t.intake.clearSig}
+              />
+
+              {errorMsg && (
+                <div
+                  style={{
+                    padding: 12,
+                    borderRadius: 10,
+                    background: "var(--rust-soft)",
+                    color: "var(--rust)",
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 8,
+                    fontSize: "0.88rem",
+                  }}
+                >
+                  <AlertTriangle size={16} />
+                  {errorMsg}
+                </div>
+              )}
+
+              <div style={{ display: "flex", justifyContent: "space-between", marginTop: 6 }}>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => setStep(3)}
+                >
+                  <ArrowLeft size={16} />
+                  {t.intake.back}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-accent"
+                  id="submit-intake-btn"
+                  disabled={submitting}
+                  onClick={handleSubmitAll}
+                >
+                  <CheckCircle2 size={16} />
+                  {submitting ? t.intake.submitting : t.intake.submitIntake}
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Subtle Demo Switcher Bar for Salon Owners testing the live consumer view */}
+        <div
+          style={{
+            marginTop: 22,
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            flexWrap: "wrap",
+            gap: 10,
+            fontSize: "0.8rem",
+            color: "var(--ink-muted)",
+          }}
+        >
+          <span>Powered by CoatShield · White-labeled Pet Parent View</span>
+          <div style={{ display: "flex", gap: 14 }}>
+            <Link href="/dashboard" style={{ textDecoration: "underline" }}>
+              Switch to Private Groomer Desk →
+            </Link>
+            <Link href="/" style={{ textDecoration: "underline" }}>
+              Back to Product Overview
+            </Link>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
