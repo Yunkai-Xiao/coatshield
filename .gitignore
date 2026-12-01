@@ -42,7 +42,8 @@ yarn-error.log*
 next-env.d.ts
 
 # local runtime store written by src/lib/store.ts: holds intake PII (names, phones, signatures, vaccine records)
-/data/coatshield-store-v2.json
+/data/coatshield-store-*.json
+/data/*.tmp
 
 # independent review reports (scripts/review.ps1); triage outcome is recorded in docs/plans/*
 /.reviews/

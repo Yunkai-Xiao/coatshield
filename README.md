@@ -31,6 +31,16 @@ All market research, bilingual glossary notes, competitor analyses, product eval
 
 ---
 
+## Demo Sandbox (public demo safety)
+
+The public intake and Groomer Desk are a sandboxed demo ([plan](./docs/plans/2026-12-01-phase-0-demo-lockdown.md)):
+
+* **Per-browser sandbox.** The first write sets an `HttpOnly` cookie `cs_demo_sid`. Submissions, status changes, deletions and salon-policy edits are visible only to that browser; every visitor sees the three seed cards (Boba, Mochi, Yuzu), which nobody can change for anyone else.
+* **24-hour access.** A sandbox can no longer be opened 24 hours after its first write; the data itself is removed the next time that instance touches the store, or when the instance is recycled.
+* **Validated API.** Every route validates its body with zod schemas in `src/shared/schemas/` and caps body size (≤ 1.2 MB). The server recomputes the coat assessment, status and vaccine status instead of trusting the client.
+* **Photos are downsized in the browser** (1280 px JPEG) before upload; in demo mode no photo or vaccine document is sent for analysis.
+* **Instance-local storage.** Data lives in one serverless instance's `/tmp` and can reset at any time (cold start, redeploy). A durable database replaces it in roadmap Phase 3.
+
 ## Switching From Demo Mode to Live Vision AI
 
 CoatShield works out of the box in **Demo Mode** (`AI_PROVIDER=demo`). To enable live multimodal vision analysis, copy `.env.example` to `.env.local` (or set Environment Variables in Vercel) for any supported provider:

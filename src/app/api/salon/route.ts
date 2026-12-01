@@ -1,25 +1,30 @@
-import { NextResponse } from "next/server";
-import { getSalonConfig, updateSalonConfig } from "@/lib/store";
+import { getSalonConfig, updateSalonPolicy } from "@/lib/store";
 import { getActiveProvider } from "@/lib/ai-provider";
+import { BODY_LIMITS, SalonPolicyUpdateSchema } from "@/shared/schemas";
+import { errorResponse, jsonNoStore, parseBody, readJsonBody } from "@/server/http";
+import { ensureDemoSession, readDemoSession } from "@/server/demo-session";
+
+// The config depends on the visitor's sandbox cookie: never prerender or cache it.
+export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    const salon = getSalonConfig();
-    const activeProvider = getActiveProvider();
-    return NextResponse.json({ salon, activeProvider });
+    const salon = getSalonConfig(await readDemoSession());
+    return jsonNoStore({ salon, activeProvider: getActiveProvider() });
   } catch (error) {
-    console.error("GET salon error:", error);
-    return NextResponse.json({ error: "Failed to load salon config" }, { status: 500 });
+    return errorResponse(error, "GET salon error:");
   }
 }
 
 export async function PUT(request: Request) {
   try {
-    const body = await request.json();
-    const salon = updateSalonConfig(body);
-    return NextResponse.json({ salon, activeProvider: getActiveProvider() });
+    const patch = parseBody(
+      SalonPolicyUpdateSchema,
+      await readJsonBody(request, BODY_LIMITS.salonUpdate)
+    );
+    const salon = updateSalonPolicy(await ensureDemoSession(), patch);
+    return jsonNoStore({ salon, activeProvider: getActiveProvider() });
   } catch (error) {
-    console.error("PUT salon error:", error);
-    return NextResponse.json({ error: "Failed to update salon config" }, { status: 500 });
+    return errorResponse(error, "PUT salon error:");
   }
 }

@@ -131,39 +131,39 @@ const INDOOR_SCALE_OBJECTS = new Set([
 ]);
 
 export async function detectBreedFromPhoto(
-  imageDataUrl: string
+  imageDataUrl: string,
+  options: { useServerVision?: boolean } = {}
 ): Promise<VisionBreedDetectionResult> {
   const img = await loadImageElement(imageDataUrl);
   const workCanvas = renderResizedCanvas(img, 640);
-  const compressedDataUrl = workCanvas.toDataURL("image/jpeg", 0.78);
 
-  // 1. Check if server-side Multimodal Vision LLM (Gemini / OpenAI / Claude) is enabled
-  try {
-    const res = await fetch("/api/detect-breed", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ imageDataUrl: compressedDataUrl }),
-    });
-    if (res.ok) {
-      const llm = await res.json();
-      if (
-        llm.providerUsed &&
-        llm.providerUsed !== "demo" &&
-        llm.primaryBreedId
-      ) {
-        const b = getBreedById(llm.primaryBreedId);
-        return {
-          petFound: Boolean(llm.petFound),
-          primaryBreedId: llm.primaryBreedId,
-          candidateBreedIds: llm.candidateBreedIds || [llm.primaryBreedId],
-          estimatedWeightLbs: llm.estimatedWeightLbs || b.defaultWeightLbs,
-          confidence: llm.confidence || 0.92,
-          engine: "llm-vision",
-        };
+  // 1. Server-side Multimodal Vision LLM (Gemini / OpenAI / Claude), only when the caller
+  //    knows a live provider is configured. Otherwise the photo never leaves the browser.
+  if (options.useServerVision) {
+    try {
+      const compressedDataUrl = workCanvas.toDataURL("image/jpeg", 0.78);
+      const res = await fetch("/api/detect-breed", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ imageDataUrl: compressedDataUrl }),
+      });
+      if (res.ok) {
+        const llm = await res.json();
+        if (llm.providerUsed && llm.providerUsed !== "demo" && llm.primaryBreedId) {
+          const b = getBreedById(llm.primaryBreedId);
+          return {
+            petFound: Boolean(llm.petFound),
+            primaryBreedId: llm.primaryBreedId,
+            candidateBreedIds: llm.candidateBreedIds || [llm.primaryBreedId],
+            estimatedWeightLbs: llm.estimatedWeightLbs || b.defaultWeightLbs,
+            confidence: llm.confidence || 0.92,
+            engine: "llm-vision",
+          };
+        }
       }
+    } catch {
+      // Fall through to local WebGL neural vision
     }
-  } catch {
-    // Fall through to local WebGL neural vision
   }
 
   // 2. Run genuine pixel-level WebGL neural vision:

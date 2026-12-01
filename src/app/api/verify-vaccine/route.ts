@@ -1,18 +1,16 @@
-import { NextResponse } from "next/server";
 import { verifyVaccineReceipt } from "@/lib/ai-provider";
+import { BODY_LIMITS, VerifyVaccineRequestSchema } from "@/shared/schemas";
+import { errorResponse, jsonNoStore, parseBody, readJsonBody } from "@/server/http";
 
 export async function POST(request: Request) {
   try {
-    const body = await request.json();
-    const vaccine = await verifyVaccineReceipt(
-      typeof body.imageDataUrl === "string" ? body.imageDataUrl : undefined
+    const input = parseBody(
+      VerifyVaccineRequestSchema,
+      await readJsonBody(request, BODY_LIMITS.verifyVaccine)
     );
-    return NextResponse.json({ vaccine });
+    const vaccine = await verifyVaccineReceipt(input.imageDataUrl);
+    return jsonNoStore({ vaccine });
   } catch (error) {
-    console.error("verify-vaccine error:", error);
-    return NextResponse.json(
-      { error: "Failed to verify vaccination receipt" },
-      { status: 500 }
-    );
+    return errorResponse(error, "verify-vaccine error:");
   }
 }

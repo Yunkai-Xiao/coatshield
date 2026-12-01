@@ -260,6 +260,13 @@ export interface UIStrings {
     moderate: string;
     high: string;
   };
+  demo: {
+    bannerTitle: string;
+    bannerBody: string;
+    sampleBadge: string;
+    requestError: string;
+    photoError: string;
+  };
 }
 
 export const UI: Record<Locale, UIStrings> = {
@@ -446,6 +453,13 @@ export const UI: Record<Locale, UIStrings> = {
       moderate: "Moderate Tangling",
       high: "High Matting Risk",
     },
+    demo: {
+      bannerTitle: "Demo: do not enter real personal information.",
+      bannerBody: "Use made-up names, phone numbers and emails. What you submit is visible only in this browser, can reset at any time, and can no longer be opened after 24 hours.",
+      sampleBadge: "Sample result (demo), not a real check",
+      requestError: "That didn't go through. Please check your details and try again.",
+      photoError: "We couldn't read this photo. Please try a JPEG or PNG image.",
+    },
   },
   zh: {
     nav: {
@@ -619,6 +633,13 @@ export const UI: Record<Locale, UIStrings> = {
       low: "低打结风险",
       moderate: "轻中度缠结",
       high: "高打结/板结风险",
+    },
+    demo: {
+      bannerTitle: "演示环境：请勿填写真实个人信息。",
+      bannerBody: "请使用虚构的姓名、电话和邮箱。您提交的内容仅在当前浏览器中可见，可能随时重置，24 小时后将无法再打开。",
+      sampleBadge: "示例结果（演示），并非真实核验",
+      requestError: "提交未成功，请检查填写内容后重试。",
+      photoError: "无法读取这张照片，请换一张 JPEG 或 PNG 图片。",
     },
   },
   ja: {
@@ -796,6 +817,13 @@ export const UI: Record<Locale, UIStrings> = {
       moderate: "軽〜中度の絡まり",
       high: "重度毛玉リスク",
     },
+    demo: {
+      bannerTitle: "デモ環境です。実際の個人情報は入力しないでください。",
+      bannerBody: "氏名・電話番号・メールアドレスは架空のものをご利用ください。送信した内容はこのブラウザでのみ表示され、予告なくリセットされることがあり、24時間後には開けなくなります。",
+      sampleBadge: "サンプル結果（デモ）。実際の確認ではありません",
+      requestError: "送信できませんでした。入力内容をご確認のうえ、もう一度お試しください。",
+      photoError: "この写真を読み込めませんでした。JPEG または PNG 画像でお試しください。",
+    },
   },
   ko: {
     nav: {
@@ -972,6 +1000,13 @@ export const UI: Record<Locale, UIStrings> = {
       low: "엉킴 위험 낮음",
       moderate: "중간 수준 엉킴",
       high: "심한 엉킴 위험",
+    },
+    demo: {
+      bannerTitle: "데모 환경입니다. 실제 개인정보를 입력하지 마세요.",
+      bannerBody: "이름, 전화번호, 이메일은 가상의 정보를 사용해 주세요. 제출한 내용은 이 브라우저에서만 보이며, 예고 없이 초기화될 수 있고 24시간이 지나면 더 이상 열 수 없습니다.",
+      sampleBadge: "샘플 결과(데모), 실제 확인이 아닙니다",
+      requestError: "처리하지 못했습니다. 입력 내용을 확인한 뒤 다시 시도해 주세요.",
+      photoError: "사진을 읽을 수 없습니다. JPEG 또는 PNG 이미지로 다시 시도해 주세요.",
     },
   },
 };

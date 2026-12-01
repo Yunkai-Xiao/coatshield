@@ -1,31 +1,27 @@
-import { NextResponse } from "next/server";
 import { analyzeCoatPhoto } from "@/lib/ai-provider";
 import { getSalonConfig } from "@/lib/store";
+import { AnalyzeCoatRequestSchema, BODY_LIMITS } from "@/shared/schemas";
+import { errorResponse, jsonNoStore, parseBody, readJsonBody } from "@/server/http";
+import { readDemoSession } from "@/server/demo-session";
 
 export async function POST(request: Request) {
   try {
-    const body = await request.json();
-    const salon = getSalonConfig();
+    const input = parseBody(
+      AnalyzeCoatRequestSchema,
+      await readJsonBody(request, BODY_LIMITS.analyzeCoat)
+    );
+    const salon = getSalonConfig(await readDemoSession());
     const assessment = await analyzeCoatPhoto({
-      breed: String(body.breed || ""),
-      weightLbs: Number(body.weightLbs || 20),
-      ageYears: Number(body.ageYears || 3),
-      weeksSinceLastGroom: Number(body.weeksSinceLastGroom || 6),
-      brushFrequency:
-        body.brushFrequency === "daily" ||
-        body.brushFrequency === "weekly" ||
-        body.brushFrequency === "rarely"
-          ? body.brushFrequency
-          : "weekly",
-      imageDataUrl: typeof body.imageDataUrl === "string" ? body.imageDataUrl : undefined,
+      breed: input.breed,
+      weightLbs: input.weightLbs,
+      ageYears: input.ageYears,
+      weeksSinceLastGroom: input.weeksSinceLastGroom,
+      brushFrequency: input.brushFrequency,
+      imageDataUrl: input.imageDataUrl,
       dematRatePer15Min: salon.dematRatePer15Min,
     });
-    return NextResponse.json({ assessment });
+    return jsonNoStore({ assessment });
   } catch (error) {
-    console.error("analyze-coat error:", error);
-    return NextResponse.json(
-      { error: "Failed to analyze coat photo" },
-      { status: 500 }
-    );
+    return errorResponse(error, "analyze-coat error:");
   }
 }

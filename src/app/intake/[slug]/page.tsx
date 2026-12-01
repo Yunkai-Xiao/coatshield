@@ -1,8 +1,8 @@
 "use client";
 
-import React, { Suspense, useEffect, useState } from "react";
+import React, { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useParams, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import {
   Camera,
   CheckCircle2,
@@ -24,7 +24,15 @@ import {
   warmUpVisionModels,
 } from "@/lib/vision-breed-detector";
 import { SignaturePad } from "@/components/SignaturePad";
+import { DemoBanner } from "@/components/DemoBanner";
 import {
+  COAT_PHOTO_OPTS,
+  VACCINE_DOC_OPTS,
+  downscaleImageFile,
+  readFileAsDataUrl,
+} from "@/lib/image-downscale";
+import {
+  AIProviderMode,
   CoatAssessment,
   Locale,
   MattingRisk,
@@ -139,10 +147,19 @@ function getOwnerFriendlyCoatMessage(risk: MattingRisk, locale: Locale, extraMin
   };
 }
 
+const NO_VACCINE_RECORD: VaccineRecord = {
+  status: "missing",
+  clinicName: "",
+  rabiesExpiry: "",
+  dhppExpiry: "",
+  bordetellaExpiry: "",
+  confidence: 0,
+  providerUsed: "demo",
+};
+
 function IntakeContent() {
-  const params = useParams<{ slug: string }>();
+  // The salon is decided by the server (single demo salon until Phase 4 tenancy), not by the URL slug.
   const searchParams = useSearchParams();
-  const slug = params?.slug || "kumo-atelier";
   const { locale, t } = useLocale();
 
   const initialStepParam = Number(searchParams.get("step"));
@@ -192,15 +209,15 @@ function IntakeContent() {
 
   // Step 3: Vaccines
   const [verifyingVaccine, setVerifyingVaccine] = useState(false);
-  const [vaccine, setVaccine] = useState<VaccineRecord>({
-    status: "missing",
-    clinicName: "",
-    rabiesExpiry: "",
-    dhppExpiry: "",
-    bordetellaExpiry: "",
-    confidence: 0,
-    providerUsed: "demo",
-  });
+  const [vaccine, setVaccine] = useState<VaccineRecord>(NO_VACCINE_RECORD);
+  // Server's AI mode. While it is "demo" (including before /api/salon answers), no photo or
+  // document leaves the browser for analysis.
+  const [activeProvider, setActiveProvider] = useState<AIProviderMode>("demo");
+  // Incremented on every photo choice (upload or sample) so slower, older work cannot overwrite it.
+  const photoSelection = useRef(0);
+  // Same idea for vaccine checks and coat checks: only the latest one may update the form.
+  const vaccineSelection = useRef(0);
+  const coatCheck = useRef(0);
 
   // Step 4: Full Salon Waiver & E-Signature
   const [ownerName, setOwnerName] = useState("");
@@ -217,6 +234,19 @@ function IntakeContent() {
   const [submitting, setSubmitting] = useState(false);
   const [submittedId, setSubmittedId] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  // Any change to the photo or pet fields drops the estimate and any coat check still running.
+  const invalidateAssessment = () => {
+    coatCheck.current += 1;
+    setAssessment(null);
+    setAnalyzing(false);
+  };
+
+  // Every step change clears the error so a message never shows up on an unrelated step.
+  const goToStep = (next: 1 | 2 | 3 | 4) => {
+    setErrorMsg(null);
+    setStep(next);
+  };
 
   const selectedBreedObj = getBreedById(breedId);
   const breedDisplayName = selectedBreedObj.label.en;
@@ -243,6 +273,7 @@ function IntakeContent() {
       .then((r) => r.json())
       .then((d) => {
         if (d.salon) setSalon(d.salon);
+        if (d.activeProvider) setActiveProvider(d.activeProvider);
       })
       .catch(() => {});
 
@@ -251,6 +282,9 @@ function IntakeContent() {
   }, []);
 
   const loadSampleDog = (sample: (typeof SAMPLE_DOGS)[number]) => {
+    photoSelection.current += 1; // cancels any upload still being processed
+    setDetectingBreed(false);
+    setErrorMsg(null);
     setCoatPhotoUrl(sample.img);
     setPetCropUrl(null);
     setNoPetWarning(false);
@@ -263,46 +297,66 @@ function IntakeContent() {
     setWeeksSinceLastGroom(sample.weeksSinceLastGroom);
     setBrushFrequency(sample.brushFrequency);
     setIsSenior(sample.ageYears >= 9);
-    setAssessment(null);
+    invalidateAssessment();
   };
 
-  const handleCoatFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleCoatFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    const reader = new FileReader();
-    reader.onload = async () => {
-      if (typeof reader.result !== "string") return;
-      const dataUrl = reader.result;
-      setCoatPhotoUrl(dataUrl);
-      setPetCropUrl(null);
-      setNoPetWarning(false);
-      setAssessment(null);
-      setDetectingBreed(true);
+    // This selection owns the busy state from now on; older selections stop touching the form.
+    const selection = ++photoSelection.current;
+    const isCurrent = () => selection === photoSelection.current;
+    setErrorMsg(null);
+    setPetCropUrl(null);
+    setNoPetWarning(false);
+    invalidateAssessment();
+    setDetectingBreed(true);
 
+    try {
+      // Only a downsized copy is kept and sent to the server; the original stays in this function.
+      let small: string;
       try {
-        const detection = await detectBreedFromPhoto(dataUrl);
-        if (detection.petFound) {
-          setBreedId(detection.primaryBreedId);
-          setWeightLbs(detection.estimatedWeightLbs);
-          setAiCandidateIds(detection.candidateBreedIds);
-          setPetCropUrl(detection.petCropDataUrl || null);
-          setBreedConfidence(Math.round(detection.confidence * 100));
-          setNoPetWarning(false);
-        } else {
-          setNoPetWarning(true);
-          setBreedConfidence(null);
-        }
-      } catch (err) {
-        console.warn("Vision breed detection failed:", err);
-      } finally {
-        setDetectingBreed(false);
+        small = await downscaleImageFile(file, COAT_PHOTO_OPTS);
+      } catch {
+        if (isCurrent()) setErrorMsg(t.demo.photoError);
+        return;
       }
-    };
-    reader.readAsDataURL(file);
+      if (!isCurrent()) return;
+      setCoatPhotoUrl(small);
+
+      // In-browser breed detection still sees the full-resolution original. The server-side
+      // vision model is used only when a live provider is configured.
+      const original = await readFileAsDataUrl(file);
+      const detection = await detectBreedFromPhoto(original, {
+        useServerVision: activeProvider !== "demo",
+      });
+      if (!isCurrent()) return;
+      if (detection.petFound) {
+        setBreedId(detection.primaryBreedId);
+        setWeightLbs(detection.estimatedWeightLbs);
+        setAiCandidateIds(detection.candidateBreedIds);
+        setPetCropUrl(detection.petCropDataUrl || null);
+        setBreedConfidence(Math.round(detection.confidence * 100));
+        setNoPetWarning(false);
+      } else {
+        setNoPetWarning(true);
+        setBreedConfidence(null);
+      }
+    } catch (err) {
+      console.warn("Vision breed detection failed:", err);
+    } finally {
+      if (isCurrent()) setDetectingBreed(false);
+    }
   };
 
-  const runCoatAnalysis = async () => {
+  /**
+   * Runs the coat check for the current inputs. Resolves to false when it failed (error shown)
+   * or when the inputs changed while it ran (its result is then discarded).
+   */
+  const runCoatAnalysis = async (): Promise<boolean> => {
+    const check = ++coatCheck.current;
+    const isCurrent = () => check === coatCheck.current;
     setAnalyzing(true);
     setErrorMsg(null);
     try {
@@ -315,47 +369,77 @@ function IntakeContent() {
           ageYears,
           weeksSinceLastGroom,
           brushFrequency,
-          imageDataUrl: coatPhotoUrl.startsWith("data:") ? coatPhotoUrl : undefined,
+          // In demo mode the server uses a heuristic, so the photo is not transmitted at all.
+          imageDataUrl:
+            activeProvider !== "demo" && coatPhotoUrl.startsWith("data:") ? coatPhotoUrl : undefined,
         }),
       });
       const data = await res.json();
-      if (data.assessment) {
-        setAssessment(data.assessment);
+      if (!isCurrent()) return false;
+      if (!res.ok || !data.assessment) {
+        setErrorMsg(t.demo.requestError);
+        return false;
       }
+      setAssessment(data.assessment);
+      return true;
     } catch {
-      setErrorMsg("Could not run coat check. Please retry.");
+      if (isCurrent()) setErrorMsg(t.demo.requestError);
+      return false;
     } finally {
-      setAnalyzing(false);
+      if (isCurrent()) setAnalyzing(false);
     }
   };
 
-  const runVaccineVerification = async (imageDataUrl?: string) => {
+  /**
+   * Runs a vaccine check. Without `getImage` it asks for the labelled sample; with it, the image
+   * is prepared first. Only the latest check may update the form; a new check clears the old result.
+   */
+  const runVaccineVerification = async (getImage?: () => Promise<string>) => {
+    const selection = ++vaccineSelection.current;
+    const isCurrent = () => selection === vaccineSelection.current;
+    setErrorMsg(null);
+    setVaccine(NO_VACCINE_RECORD);
     setVerifyingVaccine(true);
     try {
+      let imageDataUrl: string | undefined;
+      if (getImage) {
+        try {
+          imageDataUrl = await getImage();
+        } catch {
+          if (isCurrent()) setErrorMsg(t.demo.photoError);
+          return;
+        }
+        if (!isCurrent()) return;
+      }
       const res = await fetch("/api/verify-vaccine", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ imageDataUrl }),
       });
       const data = await res.json();
-      if (data.vaccine) {
+      if (!isCurrent()) return;
+      if (!res.ok) {
+        setErrorMsg(t.demo.requestError);
+      } else if (data.vaccine) {
         setVaccine(data.vaccine);
+        // A document the live model could not read comes back "missing": say so instead of
+        // silently showing nothing.
+        if (imageDataUrl && data.vaccine.status === "missing") setErrorMsg(t.demo.photoError);
       }
+    } catch {
+      if (isCurrent()) setErrorMsg(t.demo.requestError);
     } finally {
-      setVerifyingVaccine(false);
+      if (isCurrent()) setVerifyingVaccine(false);
     }
   };
 
-  const handleVaccineFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleVaccineFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") {
-        runVaccineVerification(reader.result);
-      }
-    };
-    reader.readAsDataURL(file);
+    // In demo mode the result is a sample: do not read or upload the visitor's document.
+    await runVaccineVerification(
+      activeProvider === "demo" ? undefined : () => downscaleImageFile(file, VACCINE_DOC_OPTS)
+    );
   };
 
   const handleSubmitAll = async () => {
@@ -387,29 +471,12 @@ function IntakeContent() {
 
     setSubmitting(true);
     try {
-      let finalAssessment = assessment;
-      if (!finalAssessment) {
-        const resA = await fetch("/api/analyze-coat", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            breed: breedDisplayName,
-            weightLbs,
-            ageYears,
-            weeksSinceLastGroom,
-            brushFrequency,
-          }),
-        });
-        const dataA = await resA.json();
-        finalAssessment = dataA.assessment;
-      }
-
+      // The server recomputes the coat assessment and assigns the salon; neither is sent.
       const nowDisplay = new Date().toLocaleString();
       const res = await fetch("/api/intakes", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          salonSlug: slug,
           clientLocale: locale,
           ownerName,
           ownerPhone,
@@ -422,7 +489,6 @@ function IntakeContent() {
           weeksSinceLastGroom,
           brushFrequency,
           coatPhotoUrl,
-          assessment: finalAssessment,
           temperament: {
             isSenior,
             isAnxious,
@@ -450,12 +516,14 @@ function IntakeContent() {
         }),
       });
       const data = await res.json();
-      if (data.intake?.id) {
+      if (!res.ok || !data.intake?.id) {
+        setErrorMsg(t.demo.requestError);
+      } else {
         setSignedTimestamp(nowDisplay);
         setSubmittedId(data.intake.id);
       }
     } catch {
-      setErrorMsg("Submission failed. Please try again.");
+      setErrorMsg(t.demo.requestError);
     } finally {
       setSubmitting(false);
     }
@@ -465,6 +533,7 @@ function IntakeContent() {
     return (
       <section className="intake-shell">
         <div className="container-narrow">
+          <DemoBanner />
           <div className="surface-card" style={{ padding: "36px 32px" }}>
             <div style={{ textAlign: "center" }}>
               <CheckCircle2
@@ -599,7 +668,7 @@ function IntakeContent() {
                 className="btn btn-secondary"
                 onClick={() => {
                   setSubmittedId(null);
-                  setStep(1);
+                  goToStep(1);
                 }}
               >
                 {t.intake.submitAnother}
@@ -619,9 +688,29 @@ function IntakeContent() {
       )
     : null;
 
+  const errorAlert = errorMsg ? (
+    <div
+      role="alert"
+      style={{
+        padding: 12,
+        borderRadius: 10,
+        background: "var(--rust-soft)",
+        color: "var(--rust)",
+        display: "flex",
+        alignItems: "center",
+        gap: 8,
+        fontSize: "0.88rem",
+      }}
+    >
+      <AlertTriangle size={16} />
+      {errorMsg}
+    </div>
+  ) : null;
+
   return (
     <section className="intake-shell">
       <div className="container-narrow">
+        <DemoBanner />
         <div style={{ marginBottom: 8 }}>
           <h1 className="section-title" style={{ marginTop: 4 }}>
             {t.intake.title}
@@ -641,7 +730,7 @@ function IntakeContent() {
             <button
               key={s.num}
               type="button"
-              onClick={() => setStep(s.num)}
+              onClick={() => goToStep(s.num)}
               className={`step-tab${step === s.num ? " active" : step > s.num ? " done" : ""}`}
               id={`intake-step-tab-${s.num}`}
             >
@@ -761,6 +850,8 @@ function IntakeContent() {
                 </div>
               </label>
 
+              {errorAlert}
+
               {/* Top-3 AI Photo Candidate Chips (for close spitz / doodle / poodle cousins) */}
               {!detectingBreed && !noPetWarning && aiCandidateIds.length > 1 && (
                 <div
@@ -798,7 +889,7 @@ function IntakeContent() {
                           onClick={() => {
                             setBreedId(b.id);
                             setWeightLbs(b.defaultWeightLbs);
-                            setAssessment(null);
+                            invalidateAssessment();
                           }}
                           className={`btn btn-sm ${active ? "btn-primary" : "btn-secondary"}`}
                           style={{ padding: "5px 12px", fontSize: "0.78rem" }}
@@ -865,7 +956,7 @@ function IntakeContent() {
                       onClick={() => {
                         setBreedId(b.id);
                         setWeightLbs(b.defaultWeightLbs);
-                        setAssessment(null);
+                        invalidateAssessment();
                       }}
                       className={`btn btn-sm ${
                         breedId === b.id ? "btn-primary" : "btn-secondary"
@@ -886,7 +977,7 @@ function IntakeContent() {
                     if (next) {
                       setWeightLbs(next.defaultWeightLbs);
                     }
-                    setAssessment(null);
+                    invalidateAssessment();
                   }}
                 >
                   {BREED_OPTIONS.map((b) => (
@@ -918,7 +1009,7 @@ function IntakeContent() {
                     value={weightLbs}
                     onChange={(e) => {
                       setWeightLbs(Number(e.target.value));
-                      setAssessment(null);
+                      invalidateAssessment();
                     }}
                   />
                 </div>
@@ -935,7 +1026,7 @@ function IntakeContent() {
                       const val = Number(e.target.value);
                       setAgeYears(val);
                       setIsSenior(val >= 9);
-                      setAssessment(null);
+                      invalidateAssessment();
                     }}
                   />
                 </div>
@@ -950,7 +1041,7 @@ function IntakeContent() {
                     value={weeksSinceLastGroom}
                     onChange={(e) => {
                       setWeeksSinceLastGroom(Number(e.target.value));
-                      setAssessment(null);
+                      invalidateAssessment();
                     }}
                   />
                 </div>
@@ -964,7 +1055,7 @@ function IntakeContent() {
                       setBrushFrequency(
                         e.target.value as "daily" | "weekly" | "rarely"
                       );
-                      setAssessment(null);
+                      invalidateAssessment();
                     }}
                   >
                     <option value="daily">{t.intake.brushDaily}</option>
@@ -1065,8 +1156,9 @@ function IntakeContent() {
                   className="btn btn-primary"
                   id="step1-continue-btn"
                   onClick={async () => {
-                    if (!assessment) await runCoatAnalysis();
-                    setStep(2);
+                    // Stay on step 1 (with the error visible) if the coat check is rejected.
+                    if (!assessment && !(await runCoatAnalysis())) return;
+                    goToStep(2);
                   }}
                 >
                   {t.intake.continue}
@@ -1216,7 +1308,7 @@ function IntakeContent() {
                 <button
                   type="button"
                   className="btn btn-secondary"
-                  onClick={() => setStep(1)}
+                  onClick={() => goToStep(1)}
                 >
                   <ArrowLeft size={16} />
                   {t.intake.back}
@@ -1225,7 +1317,7 @@ function IntakeContent() {
                   type="button"
                   className="btn btn-primary"
                   id="step2-continue-btn"
-                  onClick={() => setStep(3)}
+                  onClick={() => goToStep(3)}
                 >
                   {t.intake.continue}
                   <ArrowRight size={16} />
@@ -1269,6 +1361,8 @@ function IntakeContent() {
                 </button>
               </div>
 
+              {errorAlert}
+
               {vaccine.status !== "missing" && (
                 <div className="surface-muted" style={{ padding: 20 }}>
                   <div
@@ -1280,10 +1374,14 @@ function IntakeContent() {
                     }}
                   >
                     <strong>{vaccine.clinicName}</strong>
-                    <span className="badge badge-sage">
-                      <CheckCircle2 size={14} />
-                      OCR Verified ({Math.round(vaccine.confidence * 100)}%)
-                    </span>
+                    {vaccine.providerUsed === "demo" ? (
+                      <span className="badge badge-amber">{t.demo.sampleBadge}</span>
+                    ) : (
+                      <span className="badge badge-sage">
+                        <CheckCircle2 size={14} />
+                        OCR Verified ({Math.round(vaccine.confidence * 100)}%)
+                      </span>
+                    )}
                   </div>
                   <div className="field-grid">
                     <div>
@@ -1312,7 +1410,7 @@ function IntakeContent() {
                 <button
                   type="button"
                   className="btn btn-secondary"
-                  onClick={() => setStep(2)}
+                  onClick={() => goToStep(2)}
                 >
                   <ArrowLeft size={16} />
                   {t.intake.back}
@@ -1321,7 +1419,7 @@ function IntakeContent() {
                   type="button"
                   className="btn btn-primary"
                   id="step3-continue-btn"
-                  onClick={() => setStep(4)}
+                  onClick={() => goToStep(4)}
                 >
                   {vaccine.status === "missing" ? t.intake.skipVaccine : t.intake.continue}
                   <ArrowRight size={16} />
@@ -1488,29 +1586,13 @@ function IntakeContent() {
                 locale={locale}
               />
 
-              {errorMsg && (
-                <div
-                  style={{
-                    padding: 12,
-                    borderRadius: 10,
-                    background: "var(--rust-soft)",
-                    color: "var(--rust)",
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 8,
-                    fontSize: "0.88rem",
-                  }}
-                >
-                  <AlertTriangle size={16} />
-                  {errorMsg}
-                </div>
-              )}
+              {errorAlert}
 
               <div style={{ display: "flex", justifyContent: "space-between", marginTop: 6 }}>
                 <button
                   type="button"
                   className="btn btn-secondary"
-                  onClick={() => setStep(3)}
+                  onClick={() => goToStep(3)}
                 >
                   <ArrowLeft size={16} />
                   {t.intake.back}
@@ -1519,7 +1601,7 @@ function IntakeContent() {
                   type="button"
                   className="btn btn-accent"
                   id="submit-intake-btn"
-                  disabled={submitting}
+                  disabled={submitting || verifyingVaccine}
                   onClick={handleSubmitAll}
                 >
                   <CheckCircle2 size={16} />

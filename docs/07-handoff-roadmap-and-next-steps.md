@@ -65,6 +65,8 @@ src/
 ### Priority 1 — Multi-Tenant Database & File Storage (Replace `src/lib/store.ts`)
 Right now, `src/lib/store.ts` writes to `/tmp/coatshield-store-v2.json` + in-memory cache (which resets on serverless cold starts and shares one demo salon).
 
+> **Update (Phase 0, 2026-12-01):** the store is now sandboxed per visitor (`coatshield-store-v3.json`, `cs_demo_sid` cookie, read-only seed cards) and every API route is validated and size-capped. See [`docs/plans/2026-12-01-phase-0-demo-lockdown.md`](./plans/2026-12-01-phase-0-demo-lockdown.md). Durable storage is still this priority.
+
 **Recommended Stack:** **Supabase (Free Tier — Postgres + Auth + Storage)**
 - Use **one shared Postgres database** with **`salon_id` Row-Level Security (RLS)** (do *not* create separate physical databases per salon).
 - Upload coat photos, vaccine receipts, and signature PNGs to **Supabase Storage** (e.g., `coat-photos/{salon_id}/{intake_id}.jpg`) instead of storing raw `data:image/...` base64 strings in JSON rows.

@@ -1,18 +1,60 @@
+// Demo storage, sandboxed per visitor.
+//
+// The default salon and the seed cards are constants and are never written to disk.
+// The store file holds only per-visitor sandboxes (keyed by the `cs_demo_sid` cookie):
+// each visitor's own intakes, their salon-policy overrides, and their patches to seed
+// cards. A visitor's view = seed (with their patches) + their own intakes, so nothing a
+// visitor does is visible to anyone else.
+//
+// Not guaranteed (acceptable for a demo; Phase 3 replaces this with a database):
+// serverless instances each have their own /tmp, and a cold start wipes it.
 import fs from "fs";
 import path from "path";
-import { IntakeRecord, SalonConfig } from "./types";
+import { IntakeRecord, IntakeStatus, SalonConfig } from "./types";
 import { DEMO_SIGNATURES } from "./waiver-template";
+import { DEMO_TTL_MS, parseDemoSid } from "@/server/demo-sid";
+import type { SalonPolicyUpdate } from "@/shared/schemas/salon";
+
+interface SeedPatch {
+  status?: IntakeStatus;
+  internalGroomerNote?: string;
+  deleted?: true;
+}
+
+interface Sandbox {
+  issuedAt: number;
+  updatedAt: number;
+  salon: SalonPolicyUpdate;
+  intakes: IntakeRecord[];
+  seedPatches: Record<string, SeedPatch>;
+}
 
 interface StoreData {
-  salon: SalonConfig;
-  intakes: IntakeRecord[];
+  version: 3;
+  sandboxes: Record<string, Sandbox>;
 }
 
 const IS_SERVERLESS = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
 const DATA_DIR = IS_SERVERLESS ? "/tmp" : path.join(process.cwd(), "data");
-const STORE_FILE = path.join(DATA_DIR, "coatshield-store-v2.json");
+const STORE_FILE = path.join(DATA_DIR, "coatshield-store-v3.json");
+// The pre-sandbox store held every visitor's submissions in one shared file.
+const LEGACY_STORE_FILE = path.join(DATA_DIR, "coatshield-store-v2.json");
 
-let memoryFallback: StoreData | null = null;
+// GET /api/intakes returns every card with its photo and signature. Each intake can be up to
+// ~1.2 MB (BODY_LIMITS.intakeCreate), so 3 own cards plus the seed cards stay under Vercel's
+// 4.5 MB function response limit.
+const MAX_INTAKES_PER_SANDBOX = 3;
+const MAX_SANDBOXES = 200;
+const STORE_MAX_BYTES = 16_000_000;
+
+// Held on globalThis so every route bundle in this process shares one copy
+// (the fallback when the filesystem is read-only).
+declare global {
+  var __coatshieldStore: StoreData | undefined;
+  var __coatshieldLegacyRemoved: boolean | undefined;
+  // Set once a write fails: from then on the in-memory copy is newer than the file.
+  var __coatshieldWriteFailed: boolean | undefined;
+}
 
 const DEFAULT_SALON: SalonConfig = {
   slug: "kumo-atelier",
@@ -278,100 +320,221 @@ const SEED_INTAKES: IntakeRecord[] = [
   },
 ];
 
-function createSeedStore(): StoreData {
-  return {
-    salon: { ...DEFAULT_SALON },
-    intakes: SEED_INTAKES.map((item) => ({ ...item })),
-  };
+function emptyStore(): StoreData {
+  return { version: 3, sandboxes: {} };
 }
 
-function ensureStore(): StoreData {
+function isStoreData(value: unknown): value is StoreData {
+  if (!value || typeof value !== "object") return false;
+  const v = value as { version?: unknown; sandboxes?: unknown };
+  return (
+    v.version === 3 &&
+    typeof v.sandboxes === "object" &&
+    v.sandboxes !== null &&
+    !Array.isArray(v.sandboxes)
+  );
+}
+
+function removeLegacyStore(): void {
+  if (globalThis.__coatshieldLegacyRemoved) return;
+  globalThis.__coatshieldLegacyRemoved = true;
   try {
-    if (!fs.existsSync(DATA_DIR)) {
-      fs.mkdirSync(DATA_DIR, { recursive: true });
-    }
-    if (!fs.existsSync(STORE_FILE)) {
-      const initial = memoryFallback ?? createSeedStore();
-      memoryFallback = initial;
-      fs.writeFileSync(STORE_FILE, JSON.stringify(initial, null, 2), "utf-8");
-      return initial;
-    }
-    const raw = fs.readFileSync(STORE_FILE, "utf-8");
-    const parsed = JSON.parse(raw) as StoreData;
-    if (!parsed.salon || !Array.isArray(parsed.intakes)) {
-      throw new Error("Invalid store shape");
-    }
-    memoryFallback = parsed;
-    return parsed;
+    fs.rmSync(LEGACY_STORE_FILE, { force: true });
   } catch {
-    if (!memoryFallback) {
-      memoryFallback = createSeedStore();
-    }
+    // Read-only filesystem: nothing to remove.
+  }
+}
+
+function writeFile(data: StoreData, serialized = JSON.stringify(data)): void {
+  try {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+    const tmp = `${STORE_FILE}.tmp`;
+    fs.writeFileSync(tmp, serialized, "utf-8");
+    fs.renameSync(tmp, STORE_FILE);
+    globalThis.__coatshieldWriteFailed = false;
+  } catch {
+    // Read-only or failing filesystem: the globalThis copy is authoritative until a write succeeds.
+    globalThis.__coatshieldWriteFailed = true;
+  }
+}
+
+/** Loads the store and drops sandboxes whose 24-hour life is over. */
+function load(): StoreData {
+  removeLegacyStore();
+  let data: StoreData;
+  if (globalThis.__coatshieldWriteFailed && globalThis.__coatshieldStore) {
+    // The file is older than what this process already acknowledged to visitors.
+    data = globalThis.__coatshieldStore;
+  } else {
     try {
-      if (!fs.existsSync(DATA_DIR)) {
-        fs.mkdirSync(DATA_DIR, { recursive: true });
-      }
-      fs.writeFileSync(STORE_FILE, JSON.stringify(memoryFallback, null, 2), "utf-8");
+      const parsed: unknown = JSON.parse(fs.readFileSync(STORE_FILE, "utf-8"));
+      data = isStoreData(parsed) ? parsed : emptyStore();
     } catch {
-      // Read-only filesystem: rely on in-memory fallback for this lambda lifecycle
+      data = globalThis.__coatshieldStore ?? emptyStore();
     }
-    return memoryFallback;
   }
-}
 
-function writeStore(data: StoreData): void {
-  memoryFallback = data;
-  try {
-    if (!fs.existsSync(DATA_DIR)) {
-      fs.mkdirSync(DATA_DIR, { recursive: true });
+  const now = Date.now();
+  let expired = false;
+  for (const [sid, sandbox] of Object.entries(data.sandboxes)) {
+    if (sandbox.issuedAt + DEMO_TTL_MS <= now) {
+      delete data.sandboxes[sid];
+      expired = true;
     }
-    fs.writeFileSync(STORE_FILE, JSON.stringify(data, null, 2), "utf-8");
-  } catch {
-    // Keep updated data in memoryFallback if disk writes are unavailable
   }
+  globalThis.__coatshieldStore = data;
+  if (expired) writeFile(data);
+  return data;
 }
 
-export function getSalonConfig(): SalonConfig {
-  return ensureStore().salon;
+/** Evicts the least recently updated other sandboxes when over the bounds, then persists. */
+function save(data: StoreData, currentSid: string): void {
+  // Size is measured in UTF-8 bytes (zh/ja/ko text is up to 3 bytes per character).
+  let serialized = JSON.stringify(data);
+  while (
+    Object.keys(data.sandboxes).length > MAX_SANDBOXES ||
+    Buffer.byteLength(serialized, "utf8") > STORE_MAX_BYTES
+  ) {
+    let oldest: string | null = null;
+    for (const [sid, sandbox] of Object.entries(data.sandboxes)) {
+      if (sid === currentSid) continue;
+      if (oldest === null || sandbox.updatedAt < data.sandboxes[oldest].updatedAt) oldest = sid;
+    }
+    if (oldest === null) break;
+    delete data.sandboxes[oldest];
+    serialized = JSON.stringify(data);
+  }
+
+  globalThis.__coatshieldStore = data;
+  writeFile(data, serialized);
 }
 
-export function updateSalonConfig(partial: Partial<SalonConfig>): SalonConfig {
-  const store = ensureStore();
-  store.salon = { ...store.salon, ...partial };
-  writeStore(store);
-  return store.salon;
+function getSandbox(data: StoreData, sid: string | null): Sandbox | undefined {
+  return sid ? data.sandboxes[sid] : undefined;
 }
 
-export function listIntakes(): IntakeRecord[] {
-  return ensureStore().intakes.sort(
+function createSandbox(data: StoreData, sid: string): Sandbox {
+  const existing = data.sandboxes[sid];
+  if (existing) return existing;
+  const now = Date.now();
+  const sandbox: Sandbox = {
+    issuedAt: parseDemoSid(sid, now)?.issuedAt ?? now,
+    updatedAt: now,
+    salon: {},
+    intakes: [],
+    seedPatches: {},
+  };
+  data.sandboxes[sid] = sandbox;
+  return sandbox;
+}
+
+function definedOnly<T extends object>(patch: T): Partial<T> {
+  return Object.fromEntries(
+    Object.entries(patch).filter(([, value]) => value !== undefined)
+  ) as Partial<T>;
+}
+
+function viewIntakes(sandbox: Sandbox | undefined): IntakeRecord[] {
+  const seeds = SEED_INTAKES.filter((seed) => !sandbox?.seedPatches[seed.id]?.deleted).map(
+    (seed) => {
+      const patch = sandbox?.seedPatches[seed.id];
+      if (!patch) return { ...seed };
+      const { status, internalGroomerNote } = patch;
+      return { ...seed, ...definedOnly({ status, internalGroomerNote }) };
+    }
+  );
+  const own = (sandbox?.intakes ?? []).map((intake) => ({ ...intake }));
+  return [...seeds, ...own].sort(
     (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
   );
 }
 
-export function addIntake(record: IntakeRecord): IntakeRecord {
-  const store = ensureStore();
-  store.intakes = [record, ...store.intakes];
-  writeStore(store);
+/** The default salon plus this visitor's own policy overrides. */
+export function getSalonConfig(sid: string | null): SalonConfig {
+  const sandbox = getSandbox(load(), sid);
+  return { ...DEFAULT_SALON, ...definedOnly(sandbox?.salon ?? {}) };
+}
+
+/** Stores policy overrides in this visitor's sandbox only. */
+export function updateSalonPolicy(sid: string, patch: SalonPolicyUpdate): SalonConfig {
+  const data = load();
+  const sandbox = createSandbox(data, sid);
+  const round2 = (n: number | undefined) => (n === undefined ? undefined : Math.round(n * 100) / 100);
+  const round0 = (n: number | undefined) => (n === undefined ? undefined : Math.round(n));
+  sandbox.salon = {
+    ...sandbox.salon,
+    ...definedOnly({
+      ...patch,
+      dematRatePer15Min: round2(patch.dematRatePer15Min),
+      seniorSurcharge: round2(patch.seniorSurcharge),
+      cancellationHours: round0(patch.cancellationHours),
+      noShowFeePercent: round0(patch.noShowFeePercent),
+    }),
+  };
+  sandbox.updatedAt = Date.now();
+  save(data, sid);
+  return { ...DEFAULT_SALON, ...definedOnly(sandbox.salon) };
+}
+
+/** Seed cards (with this visitor's patches, minus their deletions) plus their own intakes. */
+export function listIntakes(sid: string | null): IntakeRecord[] {
+  return viewIntakes(getSandbox(load(), sid));
+}
+
+export function isKnownIntakeId(sid: string | null, id: string): boolean {
+  return listIntakes(sid).some((intake) => intake.id === id);
+}
+
+export function addIntake(sid: string, record: IntakeRecord): IntakeRecord {
+  const data = load();
+  const sandbox = createSandbox(data, sid);
+  sandbox.intakes = [record, ...sandbox.intakes].slice(0, MAX_INTAKES_PER_SANDBOX);
+  sandbox.updatedAt = Date.now();
+  save(data, sid);
   return record;
 }
 
 export function updateIntake(
+  sid: string,
   id: string,
-  partial: Partial<IntakeRecord>
+  patch: { status?: IntakeStatus; internalGroomerNote?: string }
 ): IntakeRecord | null {
-  const store = ensureStore();
-  const idx = store.intakes.findIndex((item) => item.id === id);
-  if (idx === -1) return null;
-  store.intakes[idx] = { ...store.intakes[idx], ...partial };
-  writeStore(store);
-  return store.intakes[idx];
+  const data = load();
+  const changes = definedOnly(patch);
+  const existing = getSandbox(data, sid);
+
+  const ownIndex = existing?.intakes.findIndex((intake) => intake.id === id) ?? -1;
+  const isVisibleSeed =
+    SEED_INTAKES.some((seed) => seed.id === id) && !existing?.seedPatches[id]?.deleted;
+  if (ownIndex === -1 && !isVisibleSeed) return null;
+
+  const sandbox = createSandbox(data, sid);
+  if (ownIndex !== -1) {
+    sandbox.intakes[ownIndex] = { ...sandbox.intakes[ownIndex], ...changes };
+  } else {
+    sandbox.seedPatches[id] = { ...sandbox.seedPatches[id], ...changes };
+  }
+  sandbox.updatedAt = Date.now();
+  save(data, sid);
+  return viewIntakes(sandbox).find((intake) => intake.id === id) ?? null;
 }
 
-export function deleteIntake(id: string): boolean {
-  const store = ensureStore();
-  const prev = store.intakes.length;
-  store.intakes = store.intakes.filter((item) => item.id !== id);
-  if (store.intakes.length === prev) return false;
-  writeStore(store);
+export function deleteIntake(sid: string, id: string): boolean {
+  const data = load();
+  const existing = getSandbox(data, sid);
+
+  const ownIndex = existing?.intakes.findIndex((intake) => intake.id === id) ?? -1;
+  const isVisibleSeed =
+    SEED_INTAKES.some((seed) => seed.id === id) && !existing?.seedPatches[id]?.deleted;
+  if (ownIndex === -1 && !isVisibleSeed) return false;
+
+  const sandbox = createSandbox(data, sid);
+  if (ownIndex !== -1) {
+    sandbox.intakes.splice(ownIndex, 1);
+  } else {
+    sandbox.seedPatches[id] = { deleted: true };
+  }
+  sandbox.updatedAt = Date.now();
+  save(data, sid);
   return true;
 }
