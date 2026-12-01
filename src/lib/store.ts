@@ -1,6 +1,7 @@
 import fs from "fs";
 import path from "path";
 import { IntakeRecord, SalonConfig } from "./types";
+import { DEMO_SIGNATURES } from "./waiver-template";
 
 interface StoreData {
   salon: SalonConfig;
@@ -9,7 +10,7 @@ interface StoreData {
 
 const IS_SERVERLESS = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
 const DATA_DIR = IS_SERVERLESS ? "/tmp" : path.join(process.cwd(), "data");
-const STORE_FILE = path.join(DATA_DIR, "coatshield-store.json");
+const STORE_FILE = path.join(DATA_DIR, "coatshield-store-v2.json");
 
 let memoryFallback: StoreData | null = null;
 
@@ -105,7 +106,7 @@ const SEED_INTAKES: IntakeRecord[] = [
     waiver: {
       signedByName: "Claire Henderson",
       signedAt: "2026-11-30T09:14:22-08:00",
-      signatureDataUrl: "",
+      signatureDataUrl: DEMO_SIGNATURES.claire,
       acceptedMattingClause: true,
       acceptedSeniorClause: false,
       acceptedCancellationClause: true,
@@ -187,7 +188,7 @@ const SEED_INTAKES: IntakeRecord[] = [
     waiver: {
       signedByName: "Vivian Lin",
       signedAt: "2026-11-30T08:38:10-08:00",
-      signatureDataUrl: "",
+      signatureDataUrl: DEMO_SIGNATURES.vivian,
       acceptedMattingClause: true,
       acceptedSeniorClause: false,
       acceptedCancellationClause: true,
@@ -254,7 +255,7 @@ const SEED_INTAKES: IntakeRecord[] = [
         en: "Senior with weak hind legs—cannot stand long. Afraid of loud dryers, please use low airflow; prioritize short comfort trim over cosmetic perfection.",
         zh: "狗狗年纪大后腿较弱，不能久站。害怕大声吹水机请用轻柔弱风，以舒适短剪为主，不追求造型完美。",
         ja: "高齢で後ろ足が弱く長時間の起立が負担です。ドライヤー音が苦手なため弱風希望。見た目より快適さ重視の短めカットをお願いします。",
-        ko: "나이가 많고 뒷다리가 약해서 오래 서 있기 힘들어해요. 드라이어 소리를 무서워하니 약풍으로 부탁드리고, 예쁜 것보다 편하고 짧게 관리해 주세요.",
+        ko: "나이가 많고 뒷다리가 약해서 오래 서 있기 힘들어해요. 드라이어 소리를 무서워하니 약풍으로 부탁드리고, 편하고 짧게 관리해 주세요.",
       },
     },
     vaccine: {
@@ -269,7 +270,7 @@ const SEED_INTAKES: IntakeRecord[] = [
     waiver: {
       signedByName: "Minji Park",
       signedAt: "2026-11-29T19:21:05-08:00",
-      signatureDataUrl: "",
+      signatureDataUrl: DEMO_SIGNATURES.minji,
       acceptedMattingClause: true,
       acceptedSeniorClause: true,
       acceptedCancellationClause: true,

@@ -1,13 +1,15 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import {
   Camera,
   CheckCircle2,
   AlertTriangle,
   FileCheck2,
+  FileText,
+  Printer,
   Sparkles,
   ArrowRight,
   ArrowLeft,
@@ -16,6 +18,7 @@ import {
 import { useLocale } from "@/components/LocaleProvider";
 import { STYLE_PRESET_LABELS } from "@/lib/i18n";
 import { BREED_OPTIONS, getBreedById } from "@/lib/breeds";
+import { generateSalonWaiverDocument } from "@/lib/waiver-template";
 import {
   detectBreedFromPhoto,
   warmUpVisionModels,
@@ -136,13 +139,20 @@ function getOwnerFriendlyCoatMessage(risk: MattingRisk, locale: Locale, extraMin
   };
 }
 
-export default function IntakePage() {
+function IntakeContent() {
   const params = useParams<{ slug: string }>();
+  const searchParams = useSearchParams();
   const slug = params?.slug || "kumo-atelier";
   const { locale, t } = useLocale();
 
+  const initialStepParam = Number(searchParams.get("step"));
+  const initialStep: 1 | 2 | 3 | 4 =
+    initialStepParam === 2 || initialStepParam === 3 || initialStepParam === 4
+      ? initialStepParam
+      : 1;
+
   const [salon, setSalon] = useState<SalonConfig | null>(null);
-  const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
+  const [step, setStep] = useState<1 | 2 | 3 | 4>(initialStep);
 
   // Step 1: Photo-First Coat & Neural Auto-Detected Breed
   const [coatPhotoUrl, setCoatPhotoUrl] = useState<string>("/images/boba.jpg");
@@ -192,7 +202,7 @@ export default function IntakePage() {
     providerUsed: "demo",
   });
 
-  // Step 4: Waiver & Submit
+  // Step 4: Full Salon Waiver & E-Signature
   const [ownerName, setOwnerName] = useState("");
   const [ownerPhone, setOwnerPhone] = useState("");
   const [ownerEmail, setOwnerEmail] = useState("");
@@ -200,13 +210,33 @@ export default function IntakePage() {
   const [acceptedMatting, setAcceptedMatting] = useState(true);
   const [acceptedSenior, setAcceptedSenior] = useState(true);
   const [acceptedCancel, setAcceptedCancel] = useState(true);
+  const [waiverExpanded, setWaiverExpanded] = useState(false);
   const [signatureDataUrl, setSignatureDataUrl] = useState("");
+  const [signedTimestamp, setSignedTimestamp] = useState("");
+  const [showReceiptWaiver, setShowReceiptWaiver] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submittedId, setSubmittedId] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const selectedBreedObj = getBreedById(breedId);
   const breedDisplayName = selectedBreedObj.label.en;
+  const isDoubleCoatBreed = selectedBreedObj.coatGroup === "double_coat";
+
+  const fullWaiverText = generateSalonWaiverDocument({
+    locale,
+    salonName: salon?.name || "Kumo Pet Atelier",
+    city: salon?.city || "Cambie Village, Vancouver, BC",
+    cancelHours: salon?.cancellationHours ?? 48,
+    noShowFee: `${salon?.noShowFeePercent ?? 100}% of booked service`,
+    dematFee: salon?.dematRatePer15Min ?? 20,
+    threeStrike: salon?.threeStrikeMattingRule ?? true,
+    seniorClause: isSenior || ageYears >= 9,
+    doubleCoat: isDoubleCoatBreed,
+    latePickup: true,
+    petName,
+    petBreed: selectedBreedObj.label[locale],
+    ownerName: ownerName || undefined,
+  });
 
   useEffect(() => {
     fetch("/api/salon")
@@ -341,8 +371,16 @@ export default function IntakePage() {
     if (!acceptedMatting || !acceptedCancel) {
       setErrorMsg(
         locale === "zh"
-          ? "请勾选开结条款和取消政策。"
+          ? "请勾选开结护理条款和改期/取消政策。"
           : "Please accept the coat-care and cancellation clauses."
+      );
+      return;
+    }
+    if (!signatureDataUrl) {
+      setErrorMsg(
+        locale === "zh"
+          ? "请在签名框中手写签名或点击“输入姓名生成电子签”完成签署。"
+          : "Please sign the agreement above (draw with finger/mouse or click 'Type to Sign')."
       );
       return;
     }
@@ -366,6 +404,7 @@ export default function IntakePage() {
         finalAssessment = dataA.assessment;
       }
 
+      const nowDisplay = new Date().toLocaleString();
       const res = await fetch("/api/intakes", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -412,6 +451,7 @@ export default function IntakePage() {
       });
       const data = await res.json();
       if (data.intake?.id) {
+        setSignedTimestamp(nowDisplay);
         setSubmittedId(data.intake.id);
       }
     } catch {
@@ -425,23 +465,120 @@ export default function IntakePage() {
     return (
       <section className="intake-shell">
         <div className="container-narrow">
-          <div
-            className="surface-card"
-            style={{ padding: "42px 34px", textAlign: "center" }}
-          >
-            <CheckCircle2
-              size={46}
-              color="var(--sage)"
-              style={{ margin: "0 auto 14px" }}
-            />
-            <h1 className="section-title">{t.intake.successTitle}</h1>
-            <p
-              className="lead-copy"
-              style={{ margin: "12px auto 26px", maxWidth: 520 }}
-            >
-              {t.intake.successSubtitle}
-            </p>
+          <div className="surface-card" style={{ padding: "36px 32px" }}>
+            <div style={{ textAlign: "center" }}>
+              <CheckCircle2
+                size={46}
+                color="var(--sage)"
+                style={{ margin: "0 auto 14px" }}
+              />
+              <h1 className="section-title">{t.intake.successTitle}</h1>
+              <p
+                className="lead-copy"
+                style={{ margin: "10px auto 22px", maxWidth: 520 }}
+              >
+                {t.intake.successSubtitle}
+              </p>
+            </div>
+
+            {/* Customer's Signed Waiver Receipt Card */}
             <div
+              className="surface-muted"
+              style={{
+                padding: "18px 20px",
+                borderRadius: 14,
+                marginBottom: 24,
+                textAlign: "left",
+              }}
+            >
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  flexWrap: "wrap",
+                  gap: 12,
+                }}
+              >
+                <div>
+                  <span className="badge badge-sage" style={{ marginBottom: 6 }}>
+                    <CheckCircle2 size={12} />
+                    {locale === "zh"
+                      ? "已签署电子美容协议副本"
+                      : "Signed Salon Agreement Copy"}
+                  </span>
+                  <div style={{ fontWeight: 600, fontSize: "0.95rem", marginTop: 4 }}>
+                    {petName} · {selectedBreedObj.label[locale]}
+                  </div>
+                  <div style={{ fontSize: "0.82rem", color: "var(--ink-secondary)", marginTop: 2 }}>
+                    {locale === "zh" ? "签署人：" : "Signed by: "}
+                    <strong>{ownerName}</strong> · {signedTimestamp}
+                  </div>
+                </div>
+                {signatureDataUrl && (
+                  <img
+                    src={signatureDataUrl}
+                    alt="Customer signature"
+                    style={{
+                      height: 54,
+                      background: "#ffffff",
+                      border: "1px solid var(--border-hairline)",
+                      borderRadius: 8,
+                      padding: 4,
+                    }}
+                  />
+                )}
+              </div>
+
+              <div style={{ display: "flex", gap: 10, marginTop: 12, flexWrap: "wrap" }}>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => setShowReceiptWaiver((v) => !v)}
+                >
+                  <FileText size={14} />
+                  {showReceiptWaiver
+                    ? locale === "zh"
+                      ? "收起协议全文"
+                      : "Hide Agreement Text"
+                    : locale === "zh"
+                      ? "查看已签署协议全文"
+                      : "View Signed Agreement Text"}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm no-print"
+                  onClick={() => {
+                    setShowReceiptWaiver(true);
+                    setTimeout(() => window.print(), 100);
+                  }}
+                >
+                  <Printer size={14} />
+                  {locale === "zh" ? "打印 / 保存 PDF" : "Print / Save PDF"}
+                </button>
+              </div>
+
+              {showReceiptWaiver && (
+                <pre
+                  style={{
+                    marginTop: 14,
+                    padding: 16,
+                    borderRadius: 10,
+                    background: "var(--bg-surface)",
+                    border: "1px solid var(--border-hairline)",
+                    whiteSpace: "pre-wrap",
+                    fontFamily: "var(--font-sans)",
+                    fontSize: "0.83rem",
+                    lineHeight: 1.65,
+                  }}
+                >
+                  {fullWaiverText}
+                </pre>
+              )}
+            </div>
+
+            <div
+              className="no-print"
               style={{
                 display: "flex",
                 justifyContent: "center",
@@ -1202,6 +1339,104 @@ export default function IntakePage() {
                 </p>
               </div>
 
+              {/* 1. Full Personalized Salon Agreement Document Shown Directly to Customer */}
+              <div
+                style={{
+                  border: "1px solid var(--border-strong)",
+                  borderRadius: 14,
+                  background: "var(--bg-muted)",
+                  overflow: "hidden",
+                }}
+              >
+                <div
+                  style={{
+                    padding: "12px 16px",
+                    borderBottom: "1px solid var(--border-hairline)",
+                    background: "var(--bg-surface)",
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    flexWrap: "wrap",
+                    gap: 8,
+                  }}
+                >
+                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                    <FileText size={16} color="var(--accent)" />
+                    <span style={{ fontWeight: 600, fontSize: "0.88rem" }}>
+                      {locale === "zh"
+                        ? `${salon?.name || "Kumo Pet Atelier"} · 美容服务与开结护理协议全文`
+                        : locale === "ja"
+                          ? `${salon?.name || "Kumo Pet Atelier"} · 施術・毛玉・キャンセル規約全文`
+                          : locale === "ko"
+                            ? `${salon?.name || "Kumo Pet Atelier"} · 미용·엉킴·취소 동의서 전문`
+                            : `${salon?.name || "Kumo Pet Atelier"} · Full Salon Care & Waiver Agreement`}
+                    </span>
+                  </div>
+                  <div style={{ display: "flex", gap: 6 }}>
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      style={{ padding: "4px 10px", fontSize: "0.75rem" }}
+                      onClick={() => setWaiverExpanded((v) => !v)}
+                    >
+                      {waiverExpanded
+                        ? locale === "zh"
+                          ? "折叠收起"
+                          : "Compact View"
+                        : locale === "zh"
+                          ? "展开全部阅读"
+                          : "Expand Full Text"}
+                    </button>
+                  </div>
+                </div>
+                <pre
+                  style={{
+                    margin: 0,
+                    padding: "16px 18px",
+                    maxHeight: waiverExpanded ? "none" : 230,
+                    overflowY: "auto",
+                    whiteSpace: "pre-wrap",
+                    fontFamily: "var(--font-sans)",
+                    fontSize: "0.84rem",
+                    lineHeight: 1.68,
+                    color: "var(--ink-primary)",
+                  }}
+                >
+                  {fullWaiverText}
+                </pre>
+              </div>
+
+              {/* 2. Key Clause Checkboxes */}
+              <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                <label className="check-row">
+                  <input
+                    type="checkbox"
+                    checked={acceptedMatting}
+                    onChange={(e) => setAcceptedMatting(e.target.checked)}
+                  />
+                  <span>{t.intake.clauseMatting}</span>
+                </label>
+                {(isSenior || ageYears >= 9) && (
+                  <label className="check-row">
+                    <input
+                      type="checkbox"
+                      checked={acceptedSenior}
+                      onChange={(e) => setAcceptedSenior(e.target.checked)}
+                    />
+                    <span>{t.intake.clauseSenior}</span>
+                  </label>
+                )}
+                <label className="check-row">
+                  <input
+                    type="checkbox"
+                    checked={acceptedCancel}
+                    onChange={(e) => setAcceptedCancel(e.target.checked)}
+                  />
+                  <span>{t.intake.clauseCancel}</span>
+                </label>
+              </div>
+
+              {/* 3. Pet Parent Contact Details */}
               <div className="field-grid">
                 <div className="field">
                   <label htmlFor="owner-name">{t.intake.ownerName}</label>
@@ -1244,39 +1479,13 @@ export default function IntakePage() {
                 </div>
               </div>
 
-              <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-                <label className="check-row">
-                  <input
-                    type="checkbox"
-                    checked={acceptedMatting}
-                    onChange={(e) => setAcceptedMatting(e.target.checked)}
-                  />
-                  <span>{t.intake.clauseMatting}</span>
-                </label>
-                {isSenior && (
-                  <label className="check-row">
-                    <input
-                      type="checkbox"
-                      checked={acceptedSenior}
-                      onChange={(e) => setAcceptedSenior(e.target.checked)}
-                    />
-                    <span>{t.intake.clauseSenior}</span>
-                  </label>
-                )}
-                <label className="check-row">
-                  <input
-                    type="checkbox"
-                    checked={acceptedCancel}
-                    onChange={(e) => setAcceptedCancel(e.target.checked)}
-                  />
-                  <span>{t.intake.clauseCancel}</span>
-                </label>
-              </div>
-
+              {/* 4. Dual-Mode Customer E-Signature (Draw or Type) */}
               <SignaturePad
                 onChange={setSignatureDataUrl}
                 hintLabel={t.intake.signBelow}
                 clearLabel={t.intake.clearSig}
+                defaultTypedName={ownerName}
+                locale={locale}
               />
 
               {errorMsg && (
@@ -1346,5 +1555,13 @@ export default function IntakePage() {
         </div>
       </div>
     </section>
+  );
+}
+
+export default function IntakePage() {
+  return (
+    <Suspense fallback={<div className="intake-shell" />}>
+      <IntakeContent />
+    </Suspense>
   );
 }

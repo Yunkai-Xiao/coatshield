@@ -338,6 +338,19 @@ export default function WaiverGeneratorPage() {
                 <Printer size={15} />
                 {t.waiver.printPdf}
               </button>
+              <Link
+                href="/intake/kumo-atelier?step=4"
+                className="btn btn-accent btn-sm"
+                style={{ width: "100%", marginTop: 4 }}
+              >
+                {locale === "zh"
+                  ? "预览顾客手机在线阅读与电子签字页 →"
+                  : locale === "ja"
+                    ? "飼い主さまの電子署名画面をプレビュー →"
+                    : locale === "ko"
+                      ? "고객용 모바일 전자서명 화면 미리보기 →"
+                      : "Preview Customer E-Sign Screen (Step 4) →"}
+              </Link>
             </div>
           </div>
 
@@ -379,7 +392,7 @@ export default function WaiverGeneratorPage() {
                   {t.waiver.upgradeBannerBody}
                 </p>
               </div>
-              <Link href="/intake/kumo-atelier" className="btn btn-accent btn-sm">
+              <Link href="/intake/kumo-atelier?step=4" className="btn btn-accent btn-sm">
                 {t.waiver.upgradeCta}
                 <ArrowRight size={15} />
               </Link>

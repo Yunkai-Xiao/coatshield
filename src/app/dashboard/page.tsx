@@ -12,11 +12,14 @@ import {
   Check,
   Sparkles,
   FileCheck2,
+  FileText,
+  Printer,
   Clock,
   Sliders,
 } from "lucide-react";
 import { useLocale } from "@/components/LocaleProvider";
 import { LOCALE_FULL_NAMES, LOCALE_LABELS, STYLE_PRESET_LABELS } from "@/lib/i18n";
+import { generateSalonWaiverDocument } from "@/lib/waiver-template";
 import {
   AIProviderMode,
   IntakeRecord,
@@ -48,6 +51,7 @@ function DashboardContent() {
   const [copied, setCopied] = useState(false);
   const [savingSalon, setSavingSalon] = useState(false);
   const [savedToast, setSavedToast] = useState(false);
+  const [showSignedWaiverDoc, setShowSignedWaiverDoc] = useState(false);
 
   useEffect(() => {
     Promise.all([
@@ -579,9 +583,50 @@ function DashboardContent() {
                     </div>
                   </div>
 
-                  {/* Signed Waiver Proof */}
+                  {/* Signed Waiver Proof + Full Viewable Signed Agreement */}
                   <div className="info-block">
-                    <h3>{t.dashboard.signedWaiverProof}</h3>
+                    <div
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                        flexWrap: "wrap",
+                        gap: 8,
+                        marginBottom: 8,
+                      }}
+                    >
+                      <h3 style={{ margin: 0 }}>{t.dashboard.signedWaiverProof}</h3>
+                      <div style={{ display: "flex", gap: 8 }}>
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          style={{ padding: "5px 12px", fontSize: "0.76rem" }}
+                          onClick={() => setShowSignedWaiverDoc((v) => !v)}
+                        >
+                          <FileText size={13} />
+                          {showSignedWaiverDoc
+                            ? locale === "zh"
+                              ? "收起已签协议全文"
+                              : "Hide Signed Document"
+                            : locale === "zh"
+                              ? "查看完整已签协议"
+                              : "View Full Signed Agreement"}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm no-print"
+                          style={{ padding: "5px 10px", fontSize: "0.76rem" }}
+                          onClick={() => {
+                            setShowSignedWaiverDoc(true);
+                            setTimeout(() => window.print(), 100);
+                          }}
+                        >
+                          <Printer size={13} />
+                          {locale === "zh" ? "打印存档" : "Print / PDF"}
+                        </button>
+                      </div>
+                    </div>
+
                     <div
                       style={{
                         display: "flex",
@@ -593,7 +638,8 @@ function DashboardContent() {
                     >
                       <div style={{ fontSize: "0.85rem", color: "var(--ink-secondary)" }}>
                         <strong>Signed by:</strong> {selectedCard.waiver.signedByName} ·{" "}
-                        {new Date(selectedCard.waiver.signedAt).toLocaleString()}
+                        {new Date(selectedCard.waiver.signedAt).toLocaleString()} (Client Language:{" "}
+                        {LOCALE_LABELS[selectedCard.clientLocale]})
                         <div style={{ marginTop: 6, display: "flex", gap: 6, flexWrap: "wrap" }}>
                           {selectedCard.waiver.acceptedMattingClause && (
                             <span className="badge badge-sage">✓ Matting / Shave-Down Policy</span>
@@ -611,7 +657,7 @@ function DashboardContent() {
                           src={selectedCard.waiver.signatureDataUrl}
                           alt="Owner signature"
                           style={{
-                            height: 54,
+                            height: 58,
                             background: "#fff",
                             border: "1px solid var(--border-hairline)",
                             borderRadius: 8,
@@ -620,6 +666,41 @@ function DashboardContent() {
                         />
                       )}
                     </div>
+
+                    {showSignedWaiverDoc && (
+                      <pre
+                        style={{
+                          marginTop: 14,
+                          padding: 16,
+                          borderRadius: 10,
+                          background: "var(--bg-surface)",
+                          border: "1px solid var(--border-strong)",
+                          whiteSpace: "pre-wrap",
+                          fontFamily: "var(--font-sans)",
+                          fontSize: "0.82rem",
+                          lineHeight: 1.65,
+                          color: "var(--ink-primary)",
+                        }}
+                      >
+                        {generateSalonWaiverDocument({
+                          locale: cardLang,
+                          salonName: salon?.name || "Kumo Pet Atelier",
+                          city: salon?.city || "Cambie Village, Vancouver, BC",
+                          cancelHours: salon?.cancellationHours ?? 48,
+                          noShowFee: `${salon?.noShowFeePercent ?? 100}% of booked service`,
+                          dematFee: salon?.dematRatePer15Min ?? 20,
+                          threeStrike: salon?.threeStrikeMattingRule ?? true,
+                          seniorClause: selectedCard.temperament.isSenior,
+                          doubleCoat: selectedCard.assessment.coatType === "double_coat",
+                          latePickup: true,
+                          petName: selectedCard.petName,
+                          petBreed: selectedCard.petBreed,
+                          ownerName: selectedCard.waiver.signedByName,
+                          signedAt: new Date(selectedCard.waiver.signedAt).toLocaleString(),
+                          includeSignatureFooter: true,
+                        })}
+                      </pre>
+                    )}
                   </div>
 
                   {/* Groomer Actions */}
