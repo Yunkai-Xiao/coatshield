@@ -16,6 +16,13 @@ describe("demo sid", () => {
     }
   );
 
+  test("any base-36 issue time parses, including one with an 's' (regression)", () => {
+    const issuedAt = Date.parse("2026-12-01T12:00:00.028Z");
+    const sid = newDemoSid(issuedAt);
+    expect(sid.split(".")[1]).toContain("s");
+    expect(parseDemoSid(sid, issuedAt)?.sid).toBe(sid);
+  });
+
   test("expires at exactly issuedAt + DEMO_TTL_MS", () => {
     const sid = newDemoSid(NOW);
     expect(parseDemoSid(sid, NOW + DEMO_TTL_MS - 1)).not.toBeNull();

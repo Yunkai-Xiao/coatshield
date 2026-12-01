@@ -1,0 +1,97 @@
+// The pet parent's check-in, end to end in a real browser, in English and 中文, and the hand-over
+// of the new card to the groomer desk. Invented test data only.
+import { expect, test } from "@playwright/test";
+import { UI } from "../../src/lib/i18n";
+import { apiPaths } from "../../src/shared/api/paths";
+import { validIntakeBody } from "../helpers/fixtures";
+import { blockExternalRequests, drawSignature, gotoIntake, trackExternalRequests } from "./helpers";
+
+interface ListedIntake {
+  id: string;
+  clientLocale: string;
+  ownerName: string;
+  status: string;
+  assessment: { mattingRisk: string };
+  vaccine: { providerUsed: string; clinicName: string };
+  waiver: { signatureDataUrl: string };
+}
+
+test.beforeEach(async ({ context }) => {
+  await blockExternalRequests(context);
+});
+
+const CASES = [
+  { locale: "en", ownerName: "E2E Visitor Avery" },
+  { locale: "zh", ownerName: "E2E 访客 小林" },
+] as const;
+
+for (const { locale, ownerName } of CASES) {
+  test(`intake happy path (${locale})`, async ({ page, request }) => {
+    const external = trackExternalRequests(page);
+    await gotoIntake(page);
+
+    if (locale === "zh") await page.locator("#lang-btn-zh").click();
+    await expect(page.locator("#intake-step-tab-1")).toHaveText(UI[locale].intake.step1);
+
+    // Step 1 runs the coat check on the prefilled sample; step 2 appears when it is done.
+    await page.locator("#step1-continue-btn").click();
+    await expect(page.locator("#step2-continue-btn")).toBeVisible();
+    await page.locator("#step2-continue-btn").click();
+
+    // The step 3 button changes from "skip" to "continue" once the sample receipt is loaded.
+    await page.locator("#sample-vaccine-btn").click();
+    await expect(page.locator("#step3-continue-btn")).toHaveText(UI[locale].intake.continue);
+    await page.locator("#step3-continue-btn").click();
+
+    await page.locator("#owner-name").fill(ownerName);
+    await page.locator("#owner-phone").fill("604-555-0142");
+    await drawSignature(page);
+    await expect(page.locator("#signature-signed-badge")).toBeVisible();
+
+    await page.locator("#submit-intake-btn").click();
+    const link = page.locator("#success-view-dashboard");
+    await expect(link).toBeVisible();
+    const id = new URL((await link.getAttribute("href")) ?? "", "http://x").searchParams.get("selected");
+    expect(id).toMatch(/^cs-[a-z0-9]{10}$/);
+
+    // Same cookies as the page: the visitor's own sandbox.
+    const mine = (await (await page.request.get(apiPaths.intakes)).json()).intakes as ListedIntake[];
+    const card = mine.find((i) => i.id === id);
+    expect(card).toBeDefined();
+    expect(card).toMatchObject({
+      clientLocale: locale,
+      ownerName,
+      status: "call_needed",
+      assessment: { mattingRisk: "high" },
+      vaccine: { providerUsed: "demo" },
+    });
+    // vaccine.status is not asserted: it depends on today's date against the sample's fixed dates.
+    expect(card!.vaccine.clinicName).toContain("Vancouver Westside");
+    expect(card!.waiver.signatureDataUrl).toMatch(/^data:image\/png;base64,/);
+
+    // A client without the visitor's cookie sees only the seed cards.
+    const others = (await (await request.get(apiPaths.intakes)).json()).intakes as ListedIntake[];
+    expect(others.map((i) => i.id)).toEqual(["cs-101", "cs-102", "cs-103"]);
+
+    // A second, newer card in the same sandbox: the desk lists it first and would show it by
+    // default, so the detail panel proves that `?selected=` picks the original card.
+    const newerOwner = `E2E Newer Owner ${locale}`;
+    const newer = await page.request.post(apiPaths.intakes, {
+      data: validIntakeBody({
+        ownerName: newerOwner,
+        waiver: { ...(validIntakeBody().waiver as object), signedByName: newerOwner },
+      }),
+    });
+    expect(newer.status()).toBe(201);
+    const newerId = (await newer.json()).intake.id as string;
+
+    await link.click();
+    await expect(page).toHaveURL(new RegExp(`/dashboard\\?selected=${id}$`));
+    await expect(page.locator(`#queue-item-${newerId}`)).toBeVisible();
+    await expect(page.locator(`#queue-item-${id}`)).toBeVisible();
+    await expect(page.locator("#prep-card-detail")).toContainText(ownerName);
+    await expect(page.locator("#prep-card-detail")).not.toContainText(newerOwner);
+
+    expect(external).toEqual([]);
+  });
+}

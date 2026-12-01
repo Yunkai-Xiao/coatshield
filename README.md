@@ -62,14 +62,18 @@ cp .env.example .env.local
 
 ## Development
 
-Node 24 (`.nvmrc`), npm. Plan: [`docs/plans/2026-12-01-phase-2-foundations.md`](./docs/plans/2026-12-01-phase-2-foundations.md).
+Node 24 (`.nvmrc`), npm. Plans: [`docs/plans/2026-12-01-phase-2-foundations.md`](./docs/plans/2026-12-01-phase-2-foundations.md), [`docs/plans/2026-12-01-phase-2b-e2e.md`](./docs/plans/2026-12-01-phase-2b-e2e.md).
 
 ```bash
 npm ci
-npm run check        # lint (0 errors) + typecheck + unit/route tests + build; CI runs the same on every push
+npm run check        # lint (0 errors) + typecheck + unit/route tests + build; CI job `check`
 npm run test         # Vitest: unit, service, repo-contract, route-handler and lint-boundary tests
 npm run test:watch
+npx playwright install chromium   # once per machine
+npm run test:e2e   # Playwright (Chromium): builds, starts the app on port 3100 in demo mode with a temp data dir
 ```
+
+`E2E_SKIP_BUILD=1 npm run test:e2e` reuses the existing build. Each run starts its own server (port 3100 must be free) with a fresh temp data directory that it deletes afterwards, and refuses to run unless the app reports demo mode. The browser can reach `127.0.0.1` only (a host-resolver rule plus a request router), redirects included. CI runs them on pull requests and on `main`.
 
 The API lives at `/api/v1` (paths in `src/shared/api/paths.ts`, response types in `src/shared/api/dto.ts`); the old `/api/*` paths are deprecated aliases (rewrites in `next.config.ts`). Tests never write to `./data` and never call an AI provider.
 
@@ -90,13 +94,20 @@ Layers (enforced by `eslint.config.mjs` and tested in `tests/unit/lint-boundarie
 | `src/server/log.ts`, `errors.ts`, `dto.ts` | Logger (closed field set, no bodies or PII), HTTP errors, DTO mappers | |
 | `src/shared/**` | zod schemas, API paths and DTO types | Used by both sides: no Next, no React |
 | `src/lib/**` | Isomorphic library code and types | No `src/server` imports |
+| `src/instrumentation.ts` | Next's `onRequestError` hook | Imports only `./server/log`; logs route pattern, method and error class |
 
-## Local Development & Deployment
+## Local Development
 
 ```bash
 npm install
 npm run dev
-
-# Production deploy to Vercel (recommended while GitHub repo uses SHA-256 object format):
-npx vercel --prod
 ```
+
+## Deploys
+
+1. **Today:** production ([https://coatshield.vercel.app](https://coatshield.vercel.app)) is deployed by hand from a clean checkout of `main` with `npx vercel --prod`. Run `npm run check` and `npm run test:e2e` first.
+2. **Owner action, not automated:** connect the Vercel project to the GitHub repository (Vercel → project → Settings → Git, production branch `main`). After that every branch push gets a preview URL and a merge to `main` deploys production; the manual command is then only a fallback.
+3. **Previews:** `noindex` (`VERCEL_ENV=preview`), demo mode (do not add AI keys to the Preview environment), their own `/tmp` data. `COATSHIELD_DATA_DIR` must stay unset on Vercel.
+4. **Gates:** CI runs both `check` and `e2e` on every pull request (including forks) and on every push to `main`; pushes to other branches run nothing until a pull request is open. Neither job has a skip condition, so a required check can never pass by being skipped. Owner action: require both checks on `main` once each has passed once.
+5. **Node:** CI and local development use Node 24 (`.nvmrc`); the Vercel project runs Node 26.x; there is deliberately no `engines` field.
+6. **Rolling back:** redeploy the previous commit, or promote the previous deployment in the Vercel dashboard. Demo data is instance-local and is lost on every deploy either way.

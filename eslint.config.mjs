@@ -130,6 +130,20 @@ const NO_USE_CLIENT = {
   selector: "ExpressionStatement[directive='use client']",
   message: "Server and shared code must not be a client module.",
 };
+const INSTRUMENTATION_MESSAGE =
+  "src/instrumentation.ts may import only ./server/log, and types from next.";
+// Allowlist: any import source other than exactly "./server/log" or "next" is restricted.
+const ONLY_LOGGER = { regex: "^(?!([.]/server/log|next)$)", message: INSTRUMENTATION_MESSAGE };
+const INSTRUMENTATION_SYNTAX = [
+  { selector: "ImportDeclaration[source.value='next'][importKind!='type']", message: INSTRUMENTATION_MESSAGE },
+  // Re-exports count too: `export * from "next"`, `export { default } from "next"`.
+  { selector: "ExportNamedDeclaration[source.value='next'][exportKind!='type']", message: INSTRUMENTATION_MESSAGE },
+  { selector: "ExportAllDeclaration[source.value='next']", message: INSTRUMENTATION_MESSAGE },
+  { selector: "ImportExpression", message: INSTRUMENTATION_MESSAGE },
+  // Type-level imports too: `typeof import("./server/container")`.
+  { selector: "TSImportType", message: INSTRUMENTATION_MESSAGE },
+  { selector: "CallExpression[callee.name='require']", message: INSTRUMENTATION_MESSAGE },
+];
 const NO_DYNAMIC_SERVER = {
   selector: "ImportExpression[source.value=/^[@.]+[/](.*[/])?server([/]|$)/]",
   message: "UI and shared code must call the HTTP API (/api/v1), not import src/server/**.",
@@ -257,7 +271,7 @@ const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
 
-  // 0. Default for all of src (e.g. src/instrumentation.ts, src/proxy.ts): no env, no fs.
+  // 0. Default for all of src (e.g. src/proxy.ts): no env, no fs.
   boundary(["src/**"]),
   // 1. UI: pages, layouts, components. Data only over HTTP.
   boundary(["src/app/**", "src/components/**"], {
@@ -318,6 +332,11 @@ const eslintConfig = defineConfig([
   boundary(["src/server/container.ts"], {
     patterns: [...SERVER_UI, NEXT],
     syntax: [NO_USE_CLIENT, ...NO_DYNAMIC_UI],
+  }),
+  // 12. Next's instrumentation hook: the logger and nothing else.
+  boundary(["src/instrumentation.ts"], {
+    patterns: [ONLY_LOGGER],
+    syntax: [NO_USE_CLIENT, ...INSTRUMENTATION_SYNTAX],
   }),
 
   // Override default ignores of eslint-config-next.

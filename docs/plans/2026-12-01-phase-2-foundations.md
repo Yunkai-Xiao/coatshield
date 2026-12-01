@@ -1,6 +1,6 @@
 # Phase 2: Foundations (layers, `/api/v1`, lint boundaries, tests, CI)
 
-- Status: implemented (Phase 2a, 2026-12-01; two independent review rounds, see Review log). Phase 2b outlined below.
+- Status: implemented (Phase 2a, 2026-12-01; two independent review rounds, see Review log). Phase 2b: see `2026-12-01-phase-2b-e2e.md`.
 - Date: 2026-12-01
 - Task: Roadmap Phase 2. Split the backend into lint-enforced layers (route handlers → services → repo interfaces, JSON sandbox store as the first implementation), introduce `/api/v1`, add Vitest and Playwright, GitHub Actions CI, a structured server logger, and prepare Vercel Git previews, so that Phase 3 (Supabase) only adds a second repo implementation.
 - Branch: `feat/phase-2-foundations` (cut from `main` at `b0c2d05`).
