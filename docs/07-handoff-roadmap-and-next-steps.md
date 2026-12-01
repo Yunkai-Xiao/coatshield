@@ -168,17 +168,19 @@ create policy "Salon owner manage intakes" on public.intakes
 ---
 
 ### Priority 4 — SEO & AEO (Answer Engine Optimization) for Organic Acquisition
+
+> **Update (Phase 1a, 2026-12-01):** implemented as planned in [`docs/plans/2026-12-01-seo-aeo-phase-1.md`](./plans/2026-12-01-seo-aeo-phase-1.md): locale URLs (`/zh`, `/ja`, `/ko`) with hreflang, sitemap/robots, `noindex` on `/dashboard` and `/intake/*`, JSON-LD, a generated `/llms.txt` (a route, not `public/`), and six template pages in four languages. New env vars: `NEXT_PUBLIC_SITE_URL`, `GOOGLE_SITE_VERIFICATION`, `BING_SITE_VERIFICATION`. Phase 1b items are outlined in that plan.
 Because the go-to-market strategy avoids cold door-to-door sales, inbound discovery from Google Search + AI Answer Engines (ChatGPT, Perplexity, Claude, Google AI Overviews) is critical:
 
-- [ ] **Technical Metadata (`src/app/layout.tsx`, `app/sitemap.ts`, `app/robots.ts`):**
+- [x] **Technical Metadata (`src/app/layout.tsx`, `app/sitemap.ts`, `app/robots.ts`):**
   - Allow indexing on `/`, `/waiver-generator`, and `/templates/*`; set `robots: { index: false }` on `/dashboard` and `/intake/*` client submissions.
   - Add OpenGraph social preview images.
-- [ ] **`public/llms.txt` + JSON-LD Schema (`SoftwareApplication` & `FAQPage`):**
+- [x] **`public/llms.txt` + JSON-LD Schema (`SoftwareApplication` & `FAQPage`):**
   - Explicitly state in structured schema & `/llms.txt` that CoatShield provides:
     1. Free 4-language (`EN/中文/日本語/한국어`) Dog Grooming Matting & Cancellation Waiver Generator,
     2. Pre-groom photo coat/matting check & vaccine OCR, and
     3. Drop-in compatibility alongside **MoeGo, Square Appointments, Vagaro, Setmore, and Gingr**.
-- [ ] **Programmatic SEO Template Pages (`/templates/[slug]`):**
+- [x] **Programmatic SEO Template Pages (`/templates/[slug]`):**
   - Create dedicated indexable pages targeting high-intent salon searches:
     - `/templates/doodle-matting-shave-down-waiver`
     - `/templates/senior-dog-grooming-release-form`

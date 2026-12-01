@@ -4,6 +4,7 @@ import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { Copy, Check, Printer, ArrowRight, Sparkles } from "lucide-react";
 import { useLocale } from "@/components/LocaleProvider";
+import { useSessionState } from "@/lib/use-session-state";
 import { Locale } from "@/lib/types";
 
 function generatePolicyDocument(params: {
@@ -167,18 +168,50 @@ Pet Parent Signature: ______________________   Date: ______________________
 Pet Name / Breed: ______________________`;
 }
 
-export default function WaiverGeneratorPage() {
+// The no-show fee is stored as a language-independent choice; the text inserted into the
+// agreement is always in the agreement's language.
+const NO_SHOW_OPTIONS = ["full", "half", "flat45"] as const;
+type NoShowOption = (typeof NO_SHOW_OPTIONS)[number];
+
+function isNoShowOption(value: string): value is NoShowOption {
+  return (NO_SHOW_OPTIONS as readonly string[]).includes(value);
+}
+
+const NO_SHOW_LABELS: Record<Locale, Record<NoShowOption, string>> = {
+  en: { full: "100% of booked service", half: "50% of booked service", flat45: "$45 flat fee" },
+  zh: { full: "预约服务价格的100%", half: "预约服务价格的50%", flat45: "固定收费 $45" },
+  ja: { full: "ご予約料金の100%", half: "ご予約料金の50%", flat45: "一律 $45" },
+  ko: { full: "예약 서비스 금액의 100%", half: "예약 서비스 금액의 50%", flat45: "정액 $45" },
+};
+
+const HOURS_LABEL: Record<Locale, (h: number) => string> = {
+  en: (h) => `${h} hours`,
+  zh: (h) => `${h} 小时`,
+  ja: (h) => `${h}時間`,
+  ko: (h) => `${h}시간`,
+};
+
+/**
+ * The interactive policy generator (form + live preview). The page heading, HowTo and FAQ are
+ * rendered on the server by WaiverGeneratorView. Follows the URL locale via useLocale().
+ */
+export function WaiverGenerator() {
   const { locale, t } = useLocale();
-  const [salonName, setSalonName] = useState("Kumo Pet Atelier");
-  const [city, setCity] = useState("Vancouver, BC");
-  const [cancelHours, setCancelHours] = useState(48);
-  const [noShowFee, setNoShowFee] = useState("100% of booked service");
-  const [dematFee, setDematFee] = useState(20);
-  const [threeStrike, setThreeStrike] = useState(true);
-  const [seniorClause, setSeniorClause] = useState(true);
-  const [doubleCoat, setDoubleCoat] = useState(true);
-  const [latePickup, setLatePickup] = useState(true);
+  // Persisted per tab, so switching language (a full page load to /ja etc.) keeps the inputs.
+  const [salonName, setSalonName] = useSessionState("waiver.salonName", "Kumo Pet Atelier");
+  const [city, setCity] = useSessionState("waiver.city", "Vancouver, BC");
+  const [cancelHours, setCancelHours] = useSessionState("waiver.cancelHours", 48);
+  const [noShowKey, setNoShowKey] = useSessionState<string>("waiver.noShow", "full");
+  const [dematFee, setDematFee] = useSessionState("waiver.dematFee", 20);
+  const [threeStrike, setThreeStrike] = useSessionState("waiver.threeStrike", true);
+  const [seniorClause, setSeniorClause] = useSessionState("waiver.seniorClause", true);
+  const [doubleCoat, setDoubleCoat] = useSessionState("waiver.doubleCoat", true);
+  const [latePickup, setLatePickup] = useSessionState("waiver.latePickup", true);
   const [copied, setCopied] = useState(false);
+  const [copyFailed, setCopyFailed] = useState(false);
+
+  const noShowOption = isNoShowOption(noShowKey) ? noShowKey : "full";
+  const noShowFee = NO_SHOW_LABELS[locale][noShowOption];
 
   const policyText = useMemo(
     () =>
@@ -209,24 +242,19 @@ export default function WaiverGeneratorPage() {
   );
 
   const handleCopy = async () => {
-    await navigator.clipboard.writeText(policyText);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    try {
+      await navigator.clipboard.writeText(policyText);
+      setCopyFailed(false);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // Clipboard blocked: the preview stays selectable; say so.
+      setCopyFailed(true);
+    }
   };
 
   return (
-    <section className="dash-shell">
-      <div className="container">
-        <div className="no-print" style={{ maxWidth: 720 }}>
-          <p className="eyebrow">Free Salon Utility · EN · 中文 · 日本語 · 한국어</p>
-          <h1 className="section-title" style={{ marginTop: 6 }}>
-            {t.waiver.title}
-          </h1>
-          <p className="lead-copy" style={{ marginTop: 8, fontSize: "0.97rem" }}>
-            {t.waiver.subtitle}
-          </p>
-        </div>
-
+    <>
         <div className="waiver-grid">
           <div
             className="surface-card no-print"
@@ -256,9 +284,11 @@ export default function WaiverGeneratorPage() {
                   value={cancelHours}
                   onChange={(e) => setCancelHours(Number(e.target.value))}
                 >
-                  <option value={24}>24 hours</option>
-                  <option value={48}>48 hours</option>
-                  <option value={72}>72 hours</option>
+                  {[24, 48, 72].map((h) => (
+                    <option key={h} value={h}>
+                      {HOURS_LABEL[locale](h)}
+                    </option>
+                  ))}
                 </select>
               </div>
               <div className="field">
@@ -275,12 +305,14 @@ export default function WaiverGeneratorPage() {
               <label>{t.waiver.noShowFee}</label>
               <select
                 className="select"
-                value={noShowFee}
-                onChange={(e) => setNoShowFee(e.target.value)}
+                value={noShowOption}
+                onChange={(e) => setNoShowKey(e.target.value)}
               >
-                <option value="100% of booked service">100% of booked service</option>
-                <option value="50% of booked service">50% of booked service</option>
-                <option value="$45 flat fee">$45 flat fee</option>
+                {NO_SHOW_OPTIONS.map((key) => (
+                  <option key={key} value={key}>
+                    {NO_SHOW_LABELS[locale][key]}
+                  </option>
+                ))}
               </select>
             </div>
 
@@ -329,6 +361,11 @@ export default function WaiverGeneratorPage() {
                 {copied ? <Check size={15} /> : <Copy size={15} />}
                 {copied ? t.waiver.copied : t.waiver.copyText}
               </button>
+              {copyFailed && (
+                <span role="alert" style={{ fontSize: "0.85rem", color: "var(--rust)", alignSelf: "center" }}>
+                  {t.waiver.copyFailed}
+                </span>
+              )}
               <button
                 type="button"
                 className="btn btn-secondary btn-sm"
@@ -399,7 +436,6 @@ export default function WaiverGeneratorPage() {
             </div>
           </div>
         </div>
-      </div>
-    </section>
+    </>
   );
 }

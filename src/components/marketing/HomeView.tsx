@@ -1,18 +1,38 @@
-"use client";
-
 import Link from "next/link";
 import { ArrowRight, ShieldCheck, Languages, FileCheck2, Sparkles } from "lucide-react";
-import { useLocale } from "@/components/LocaleProvider";
+import { UI } from "@/lib/i18n";
+import type { Locale } from "@/lib/types";
+import { localizedPath } from "@/lib/seo/locales";
+import { MARKETING } from "@/content/marketing";
+import { getTemplateCopy, TEMPLATE_SLUGS } from "@/content/templates";
+import { faqLd, JsonLd, organizationLd, softwareLd, websiteLd } from "@/lib/seo/jsonld";
+import { Faq } from "./Faq";
 
-export default function HomePage() {
-  const { locale, t } = useLocale();
+const HERO_CAPTION: Record<Locale, string> = {
+  en: "Mochi · Toy Poodle (8 lbs)",
+  zh: "Mochi · 玩具贵宾（8 磅）",
+  ja: "Mochi・トイプードル（8ポンド）",
+  ko: "Mochi · 토이 푸들 (8파운드)",
+};
+
+const SCENARIO_BREEDS: Record<Locale, [string, string, string]> = {
+  en: ["Medium Goldendoodle · 38 lbs", "Toy Poodle · 8 lbs", "Senior Maltese · 12 yrs"],
+  zh: ["中型金贵宾 · 38 磅", "玩具贵宾 · 8 磅", "老年马尔济斯 · 12 岁"],
+  ja: ["ミディアム ゴールデンドゥードル・38ポンド", "トイプードル・8ポンド", "シニア マルチーズ・12歳"],
+  ko: ["미디엄 골든두들 · 38파운드", "토이 푸들 · 8파운드", "노령 말티즈 · 12세"],
+};
+
+/** Server-rendered home page body, shared by / and /zh, /ja, /ko. */
+export function HomeView({ locale }: { locale: Locale }) {
+  const t = UI[locale];
+  const m = MARKETING[locale];
 
   const scenarios = [
     {
       id: "cs-101",
       name: "Boba",
-      breed: "Medium Goldendoodle · 38 lbs",
-      img: "/images/boba.jpg",
+      breed: SCENARIO_BREEDS[locale][0],
+      img: "/images/marketing/boba-640.webp",
       badgeClass: "badge-rust",
       badgeText: t.risk.high,
       langTag: "EN → JA / ZH",
@@ -28,8 +48,8 @@ export default function HomePage() {
     {
       id: "cs-102",
       name: "Mochi",
-      breed: "Toy Poodle · 8 lbs",
-      img: "/images/mochi.jpg",
+      breed: SCENARIO_BREEDS[locale][1],
+      img: "/images/marketing/mochi-640.webp",
       badgeClass: "badge-sage",
       badgeText: t.risk.low,
       langTag: "中文 → EN / JA",
@@ -45,8 +65,8 @@ export default function HomePage() {
     {
       id: "cs-103",
       name: "Yuzu",
-      breed: "Senior Maltese · 12 yrs",
-      img: "/images/yuzu.jpg",
+      breed: SCENARIO_BREEDS[locale][2],
+      img: "/images/marketing/yuzu-640.webp",
       badgeClass: "badge-amber",
       badgeText:
         locale === "zh"
@@ -97,7 +117,7 @@ export default function HomePage() {
                 {t.home.ctaSecondary}
               </Link>
               <Link
-                href="/waiver-generator"
+                href={localizedPath(locale, "/waiver-generator")}
                 className="btn btn-ghost"
                 id="hero-cta-waiver"
               >
@@ -109,13 +129,19 @@ export default function HomePage() {
 
           <div className="hero-visual-frame">
             <img
-              src="/images/mochi.jpg"
-              alt="Apricot toy poodle in a calm Japanese-inspired pet grooming studio"
+              src="/images/marketing/mochi-1280.webp"
+              srcSet="/images/marketing/mochi-640.webp 640w, /images/marketing/mochi-1280.webp 1200w"
+              sizes="(max-width: 900px) 100vw, 560px"
+              width={1200}
+              height={896}
+              alt={m.heroAlt}
+              fetchPriority="high"
+              decoding="async"
             />
             <div className="hero-caption-strip">
               <div>
                 <div style={{ fontWeight: 600, fontSize: "0.94rem" }}>
-                  Mochi · Toy Poodle (8 lbs)
+                  {HERO_CAPTION[locale]}
                 </div>
                 <div style={{ fontSize: "0.8rem", color: "var(--ink-muted)" }}>
                   Kumo Pet Atelier · Cambie Village, Vancouver
@@ -154,6 +180,27 @@ export default function HomePage() {
 
       <section className="section-band">
         <div className="container">
+          <div className="two-col-grid">
+            <article className="surface-card step-card">
+              <h2 className="card-title">{m.whatIsTitle}</h2>
+              {m.entityLong.map((para) => (
+                <p key={para} style={{ color: "var(--ink-secondary)", fontSize: "0.93rem" }}>
+                  {para}
+                </p>
+              ))}
+            </article>
+            <article className="surface-card step-card">
+              <h2 className="card-title">{m.worksAlongside.title}</h2>
+              <p style={{ color: "var(--ink-secondary)", fontSize: "0.93rem" }}>
+                {m.worksAlongside.body}
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section className="section-band">
+        <div className="container">
           <div
             style={{
               display: "flex",
@@ -178,7 +225,15 @@ export default function HomePage() {
           <div className="scenario-grid">
             {scenarios.map((s) => (
               <article key={s.id} className="surface-card scenario-card">
-                <img src={s.img} alt={s.name} className="scenario-card-img" />
+                <img
+                  src={s.img}
+                  alt={s.name}
+                  className="scenario-card-img"
+                  width={640}
+                  height={478}
+                  loading="lazy"
+                  decoding="async"
+                />
                 <div className="scenario-card-body">
                   <div
                     style={{
@@ -226,6 +281,26 @@ export default function HomePage() {
 
       <section className="section-band">
         <div className="container">
+          <h2 className="section-title">{m.templatesIndex.title}</h2>
+          <ul style={{ marginTop: 14, paddingLeft: 20, lineHeight: 1.9 }}>
+            {TEMPLATE_SLUGS.map((slug) => (
+              <li key={slug}>
+                <Link href={localizedPath(locale, `/templates/${slug}`)}>
+                  {getTemplateCopy(locale, slug).title}
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <p style={{ marginTop: 10 }}>
+            <Link href={localizedPath(locale, "/templates")}>{m.templateUi.allTemplates}</Link>
+          </p>
+        </div>
+      </section>
+
+      <Faq heading={m.templateUi.faqHeading} items={m.homeFaq} />
+
+      <section className="section-band">
+        <div className="container">
           <div
             className="surface-muted"
             style={{
@@ -260,13 +335,18 @@ export default function HomePage() {
                 {t.home.apiNoteBody}
               </p>
             </div>
-            <Link href="/waiver-generator" className="btn btn-primary btn-sm">
+            <Link href={localizedPath(locale, "/waiver-generator")} className="btn btn-primary btn-sm">
               <FileCheck2 size={15} />
               {t.home.ctaWaiver}
             </Link>
           </div>
         </div>
       </section>
+
+      <JsonLd data={organizationLd()} />
+      <JsonLd data={websiteLd(locale)} />
+      <JsonLd data={softwareLd(locale)} />
+      <JsonLd data={faqLd(m.homeFaq)} />
     </>
   );
 }

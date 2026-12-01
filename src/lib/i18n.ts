@@ -116,6 +116,7 @@ export interface UIStrings {
     intakeDemo: string;
     dashboard: string;
     waiverTool: string;
+    templates: string;
     tryIntake: string;
   };
   home: {
@@ -254,6 +255,7 @@ export interface UIStrings {
     upgradeBannerTitle: string;
     upgradeBannerBody: string;
     upgradeCta: string;
+    copyFailed: string;
   };
   risk: {
     low: string;
@@ -276,6 +278,7 @@ export const UI: Record<Locale, UIStrings> = {
       intakeDemo: "Owner Intake",
       dashboard: "Groomer Desk",
       waiverTool: "Free Waiver Tool",
+      templates: "Templates",
       tryIntake: "Try 60s Intake",
     },
     home: {
@@ -447,6 +450,7 @@ export const UI: Record<Locale, UIStrings> = {
       upgradeBannerBody:
         "Stop chasing PDFs and arguing at pickup. CoatShield turns this exact policy into a 60-second mobile link with AI matting checks and e-signatures.",
       upgradeCta: "Try Live CoatShield Intake",
+      copyFailed: "Couldn't copy. Select the text and copy it manually.",
     },
     risk: {
       low: "Low Matting Risk",
@@ -467,6 +471,7 @@ export const UI: Record<Locale, UIStrings> = {
       intakeDemo: "客户预检链接",
       dashboard: "美容师工作台",
       waiverTool: "免费免责协议工具",
+      templates: "协议模板",
       tryIntake: "体验60秒预检",
     },
     home: {
@@ -628,6 +633,7 @@ export const UI: Record<Locale, UIStrings> = {
       upgradeBannerTitle: "想让宠主拍照上传毛况并自动在线签字？",
       upgradeBannerBody: "告别到店扯皮与差评。CoatShield 将这套条款升级为60秒手机预检链接，附带 AI 开结评估与电子留证。",
       upgradeCta: "体验 CoatShield 实时预检",
+      copyFailed: "复制失败，请手动选中文本后复制。",
     },
     risk: {
       low: "低打结风险",
@@ -648,6 +654,7 @@ export const UI: Record<Locale, UIStrings> = {
       intakeDemo: "事前チェック",
       dashboard: "トリマー管理",
       waiverTool: "無料同意書作成",
+      templates: "テンプレート",
       tryIntake: "60秒事前チェック",
     },
     home: {
@@ -811,6 +818,7 @@ export const UI: Record<Locale, UIStrings> = {
       upgradeBannerTitle: "被毛写真と電子署名を自動化しませんか？",
       upgradeBannerBody: "CoatShieldなら、この規定をそのまま60秒のスマホ事前チェックリンクに変換できます。",
       upgradeCta: "CoatShield 事前チェックを試す",
+      copyFailed: "コピーできませんでした。テキストを選択して手動でコピーしてください。",
     },
     risk: {
       low: "毛玉リスク低",
@@ -831,6 +839,7 @@ export const UI: Record<Locale, UIStrings> = {
       intakeDemo: "사전 체크 링크",
       dashboard: "미용사 데스크",
       waiverTool: "무료 동의서 생성기",
+      templates: "양식 모음",
       tryIntake: "60초 사전 체크",
     },
     home: {
@@ -995,6 +1004,7 @@ export const UI: Record<Locale, UIStrings> = {
       upgradeBannerTitle: "보호자가 모질 사진과 함께 온라인 서명하게 하시겠어요?",
       upgradeBannerBody: "CoatShield로 이 규정을 60초 모바일 사전 체크 링크와 AI 엉킴 진단으로 자동화하세요.",
       upgradeCta: "CoatShield 사전 체크 체험",
+      copyFailed: "복사하지 못했습니다. 텍스트를 선택해 직접 복사해 주세요.",
     },
     risk: {
       low: "엉킴 위험 낮음",

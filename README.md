@@ -14,6 +14,9 @@ A full-stack 4-language (`EN` · `中文` · `日本語` · `한국어`) Next.js
 | **[`/intake/kumo-atelier`](https://coatshield.vercel.app/intake/kumo-atelier)** | **Pet Parents (White-Labeled)** | Clean salon-branded 60-second check-in: **Photo-First AI Breed Auto-Detection** + 7 quick-tap popular breed pills + 20-breed localized dropdown, **warm zero-shame coat-care guidance** (*"Extra-TLC Fluffy Coat"*), 4-language cut & comfort notes, vaccine receipt OCR, and touch/mouse e-signature waiver. |
 | **[`/dashboard`](https://coatshield.vercel.app/dashboard)** | **Groomers & Staff (Private)** | Blunt operational triage (`HIGH MATTING RISK`, `+45m demat`, humane shave-down advisories, quiet 1-on-1 flags), **1-click 4-Language Stylist Translator**, salon policy settings, and scannable counter QR code. |
 | **[`/waiver-generator`](https://coatshield.vercel.app/waiver-generator)** | Public / Lead Magnet | Free 4-Language Grooming Matting, Senior & 48h Cancellation Policy Generator with 1-click copy and Print/PDF export. |
+| **[`/templates`](https://coatshield.vercel.app/templates)**, **`/templates/[slug]`** | Public / SEO & AEO | Free waiver & policy template pages (matting, cancellation, senior, double coat, full agreement, bilingual), answer-first with FAQ and JSON-LD. |
+| **`/zh`, `/ja`, `/ko`** + the pages above | Public / SEO | Locale-prefixed, server-rendered versions of the marketing pages with hreflang alternates (English stays unprefixed). |
+| `/sitemap.xml`, `/robots.txt`, `/llms.txt`, `/opengraph-image` | Crawlers & AI engines | Generated from the same content modules as the pages. |
 
 ---
 
@@ -40,6 +43,10 @@ The public intake and Groomer Desk are a sandboxed demo ([plan](./docs/plans/202
 * **Validated API.** Every route validates its body with zod schemas in `src/shared/schemas/` and caps body size (≤ 1.2 MB). The server recomputes the coat assessment, status and vaccine status instead of trusting the client.
 * **Photos are downsized in the browser** (1280 px JPEG) before upload; in demo mode no photo or vaccine document is sent for analysis.
 * **Instance-local storage.** Data lives in one serverless instance's `/tmp` and can reset at any time (cold start, redeploy). A durable database replaces it in roadmap Phase 3.
+
+## SEO & AEO
+
+Plan: [`docs/plans/2026-12-01-seo-aeo-phase-1.md`](./docs/plans/2026-12-01-seo-aeo-phase-1.md). Optional env vars (see `.env.example`): `NEXT_PUBLIC_SITE_URL` (canonical origin; falls back to Vercel's production URL), `GOOGLE_SITE_VERIFICATION`, `BING_SITE_VERIFICATION`. Preview deployments are `noindex` and disallow all crawlers. Marketing copy lives in `src/content/` (zh / ja / ko need a native-speaker review: see `REVIEW_STATUS`).
 
 ## Switching From Demo Mode to Live Vision AI
 

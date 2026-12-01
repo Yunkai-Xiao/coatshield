@@ -5,6 +5,13 @@ import { usePathname } from "next/navigation";
 import { useLocale } from "./LocaleProvider";
 import { LOCALE_LABELS } from "@/lib/i18n";
 import { Locale } from "@/lib/types";
+import {
+  HREFLANG,
+  isMarketingPath,
+  localizedPath,
+  routeLocaleFromPathname,
+  stripLocalePrefix,
+} from "@/lib/seo/locales";
 
 const LOCALES: Locale[] = ["en", "zh", "ja", "ko"];
 
@@ -50,17 +57,27 @@ export function Navbar() {
     );
   }
 
+  // Marketing pages have one URL per language; the app pages switch language in place.
+  const unprefixed = stripLocalePrefix(pathname);
+  const onMarketing = isMarketingPath(unprefixed) && routeLocaleFromPathname(pathname) !== null;
+
+  // `match` is the unprefixed path a link is active for (prefix match except for "/").
   const links = [
-    { href: "/", label: t.nav.overview },
-    { href: "/intake/kumo-atelier", label: t.nav.intakeDemo },
-    { href: "/dashboard", label: t.nav.dashboard },
-    { href: "/waiver-generator", label: t.nav.waiverTool },
+    { href: localizedPath(locale, "/"), match: "/", label: t.nav.overview },
+    { href: "/intake/kumo-atelier", match: "/intake", label: t.nav.intakeDemo },
+    { href: "/dashboard", match: "/dashboard", label: t.nav.dashboard },
+    { href: localizedPath(locale, "/templates"), match: "/templates", label: t.nav.templates },
+    {
+      href: localizedPath(locale, "/waiver-generator"),
+      match: "/waiver-generator",
+      label: t.nav.waiverTool,
+    },
   ];
 
   return (
     <header className="site-header">
       <div className="container site-header-inner">
-        <Link href="/" className="brand-mark" id="nav-brand">
+        <Link href={localizedPath(locale, "/")} className="brand-mark" id="nav-brand">
           <span className="brand-emblem">C</span>
           <span className="brand-name">CoatShield</span>
         </Link>
@@ -68,12 +85,10 @@ export function Navbar() {
         <nav className="nav-links" aria-label="Main navigation">
           {links.map((item) => {
             const isActive =
-              item.href === "/"
-                ? pathname === "/"
-                : pathname.startsWith(item.href.split("/").slice(0, 2).join("/"));
+              item.match === "/" ? unprefixed === "/" : unprefixed.startsWith(item.match);
             return (
               <Link
-                key={item.href}
+                key={item.match}
                 href={item.href}
                 className={`nav-link${isActive ? " active" : ""}`}
               >
@@ -85,17 +100,30 @@ export function Navbar() {
 
         <div className="header-controls">
           <div className="locale-switcher" role="group" aria-label="Language switcher">
-            {LOCALES.map((code) => (
-              <button
-                key={code}
-                type="button"
-                id={`lang-btn-${code}`}
-                onClick={() => setLocale(code)}
-                className={`locale-btn${locale === code ? " active" : ""}`}
-              >
-                {LOCALE_LABELS[code]}
-              </button>
-            ))}
+            {LOCALES.map((code) =>
+              onMarketing ? (
+                <Link
+                  key={code}
+                  href={localizedPath(code, unprefixed)}
+                  hrefLang={HREFLANG[code]}
+                  id={`lang-btn-${code}`}
+                  onClick={() => setLocale(code)}
+                  className={`locale-btn${locale === code ? " active" : ""}`}
+                >
+                  {LOCALE_LABELS[code]}
+                </Link>
+              ) : (
+                <button
+                  key={code}
+                  type="button"
+                  id={`lang-btn-${code}`}
+                  onClick={() => setLocale(code)}
+                  className={`locale-btn${locale === code ? " active" : ""}`}
+                >
+                  {LOCALE_LABELS[code]}
+                </button>
+              )
+            )}
           </div>
           <Link
             href="/intake/kumo-atelier"

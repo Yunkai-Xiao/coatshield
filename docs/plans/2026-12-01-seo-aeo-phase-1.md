@@ -1,6 +1,6 @@
 # Phase 1: SEO & AEO (answer-engine optimisation)
 
-- Status: approved (Phase 1a), to start after Phase 0 (demo lockdown) lands
+- Status: implemented (Phase 1a, 2026-12-01; checkpoint + final independent review, see Review log). Phase 1b outlined below.
 - Date: 2026-12-01
 - Owner decisions: launch on `coatshield.vercel.app` (Open question 5 default); allow all crawlers including training bots (Open question 9 default). Other open questions: defaults stand.
 - Review checkpoints: independent review after step 6 (routing restructure) and again after step 16.
@@ -453,6 +453,60 @@ Each with the default this plan uses.
 12. **Roadmap interaction.** `docs/plans/2026-12-01-product-roadmap.md` was not available. Default: this plan assumes the current single-app layout; if the app moves to `apps/web`, `src/app`, `src/components/marketing`, `src/content`, `src/lib/seo` and `public/images/marketing` move together unchanged.
 13. **`opengraph-image` under two root layouts.** The file convention at `src/app/` is expected to apply to both trees; step 14 has an explicit fallback if it does not.
 
+## Deviations
+
+Recorded by the implementer (Opus). Phase 0 (demo lockdown) landed first, so this phase starts from `feat/phase-0-demo-lockdown`.
+
+1. **Step 5 home description:** until step 7's `entityDescription` exists, `src/lib/seo/home.ts` returns the old layout description for every locale (the plan allowed this); step 7 replaces the helper's body.
+2. **Generator titles** live in `src/lib/seo/pages.ts` (the plan gave the strings but no location).
+3. **Step 6 split:** `WaiverGenerator` returns a fragment (the form/preview grid and the upgrade banner); `WaiverGeneratorView` keeps the `dash-shell`/`container` wrappers and the header, so the page markup and CSS are unchanged.
+4. **`src/app/page.module.css`** was unused and is deleted (the plan's step 2 option).
+5. **Checkpoint review after step 6** (as planned): base `feat/phase-0-demo-lockdown`.
+
+Verification so far (steps 0–6): build route table unchanged plus `/zh|/ja|/ko` and their generator pages prerendered (SSG); curl: `<html lang>` per locale, Japanese copy in `/ja` HTML, `/fr` 404, `/dashboard` 200, self-canonical + 5 hreflang alternates on `/zh`, `noindex, nofollow` meta on `/dashboard` and `/intake/*`, `X-Robots-Tag` on `/api/*`, `/en/templates` → 308 `/templates`, `index, follow` on `/`, one `<h1>` and Korean form text on `/ko/waiver-generator`. Browser: dashboard switcher still switches in place and stores the choice; `/` stays English with stored `zh`; clicking 日本語 on `/` goes to `/ja` with Japanese nav and `lang="ja"`.
+
+6. **Copy drafting:** the implementer wrote the English masters; zh, ja and ko were drafted by three parallel translation sub-agents against the same types and the existing in-repo agreement text, then type-checked. All three files carry `// NEEDS NATIVE-SPEAKER REVIEW` and `REVIEW_STATUS` = `needs-native-review`.
+7. **Content types gained fields** not listed in step 7: `whatIsTitle`, `templateUi.allTemplates`, `templateUi.versionLabel`, `freeGeneratorOffer` and `featureList` (used by JSON-LD and the bilingual headings), so no visible or structured string is hard-coded in English.
+8. **Step 14 used the planned fallback:** `src/app/opengraph-image.tsx` above the two root layouts is not attached automatically, so `buildMetadata` references `/opengraph-image` explicitly (og:image and twitter:image now present on every marketing page).
+9. **Step 3 locale memory changed after the checkpoint review:** instead of writing the route locale into `coatshield-locale` when it is empty, the provider keeps the explicit choice (`coatshield-locale`, switcher clicks only) separate from the last marketing locale (`coatshield-marketing-locale`). Intake/dashboard use explicit → last marketing → English. All storage access is guarded.
+10. **Generator inputs persist per tab** (`src/lib/use-session-state.ts`, sessionStorage + in-memory fallback, via `useSyncExternalStore` so hydration matches), and the no-show fee is stored as a language-independent choice with localized labels; the hour options are localized. This changes `WaiverGenerator` beyond "moved as is".
+11. **Hero image:** the original is 1200 px wide, so `mochi-1280.webp` is 1200×896 (42 KB; cards 18–34 KB). The English hero alt now comes from `heroAlt` like the other locales.
+12. **Navbar order** follows the plan: Overview, Owner Intake, Groomer Desk, Templates, Free Waiver Tool.
+
+13. **`src/lib/waiver-template.ts` was changed** although the plan put it out of scope: the final review showed the ja and ko agreements imposed different terms from the English one (late-arrival fee trigger, skin/aftercare responsibility, senior pause-and-contact, double-coat breed list), which made the bilingual template contradictory and meant intake visitors signed different terms by language. ja/ko clauses were aligned with the English terms (zh needed only the Husky in the breed list), and the English 3-strike rule now reads "may be declined" like the other three languages. The aligned ja/ko text needs the same native-speaker review as the marketing copy. The generator's own inline text (Open question 8) is still separate.
+
+Known content gaps found while translating (not fixed here; `waiver-template.ts` is out of scope): the ja and ko agreements omit clauses the English one has (skin-redness note, "stop and call the owner" for seniors, Husky/Corgi in the double-coat list), so those pages describe their own agreement text; the existing Korean home subheadline says "바로 연동됩니다" (integrates directly), which contradicts the no-integration wording (plan Open question 4).
+
+Verification after steps 7–16: build route table lists `/templates`, 6 templates, and the zh/ja/ko versions (36 indexable URLs) as prerendered; sitemap has 36 `<loc>` and 180 hreflang alternates and no private routes; robots.txt as specified (preview build: `Disallow: /`, `noindex`, verification tags present when env vars are set); `/llms.txt` 200 `text/plain` with absolute URLs; og:image on home, generator and template pages; JSON-LD script tags 4 (home), 3 (generator), 3 (template); one `<h1>` per page; `/zh/templates/dog-grooming-cancellation-policy` contains 48 小时; `/ja/templates/bilingual-pet-grooming-waiver` contains the Japanese and English agreements; `/templates/nope` and `/zh/dashboard` 404; template pages link to generator, intake demo, 3 related templates and the index; no TF.js script on home or template pages; the lint guard rejects a `@tensorflow/tfjs` import in `HomeView`. Browser: generator inputs survive EN → JA; `/` then `/ja` then "Try intake" opens the intake in Japanese.
+Not verified: Lighthouse budgets (LCP/CLS/TBT) were not measured; Schema Markup Validator and Search Console checks need the deployed site.
+
 ## Review log
 
-_Filled in by the implementer after independent review._
+### Checkpoint review after step 6 (codex: REQUEST_CHANGES, agy: REQUEST_CHANGES)
+
+| # | Source | Sev | Finding | Decision | Reason / evidence |
+| - | ------ | --- | ------- | -------- | ----------------- |
+| 1 | codex | P1 | Switching language (now a navigation) resets the waiver generator to defaults | Fix | Confirmed (cross-root-layout navigation is a full load). Inputs persist per tab via `useSessionState`; browser check: salon name, 24 h and senior-off survive EN → JA and the Japanese text is regenerated. |
+| 2 | codex, agy | P2/P1 | Templates nav link 404s at this checkpoint | Reject (transient) | Steps 10–11 add `/templates` and `/[lang]/templates` on this same branch before anything ships; verified 200 after step 11. |
+| 3 | agy | P1 (part) | Templates item in the wrong nav position vs plan step 3 | Fix | Moved before the waiver tool. |
+| 4 | codex | P2 | Localized generator inserts English no-show fee text and shows "hours" | Fix | Pre-existing but now indexed. Fee stored as `full`/`half`/`flat45` with per-locale labels; hour labels localized. curl: `/ko/waiver-generator` shows 위약금(예약 서비스 금액의 100%) and 48시간. |
+| 5 | codex, agy | P2/P3 | A passive visit to `/` stores `en` and blocks `/ja` from carrying Japanese into the intake | Fix | Explicit choice and last marketing locale stored separately (Deviation 9). Browser check reproduces the scenario: intake opens in Japanese. |
+| 6 | agy | P2 | Unguarded `localStorage` in `getLocaleSnapshot` / `setLocale` | Fix | All reads and writes go through try/catch helpers. |
+
+### Final review (codex: REQUEST_CHANGES, agy: REQUEST_CHANGES)
+
+| # | Source | Sev | Finding | Decision | Reason / evidence |
+| - | ------ | --- | ------- | -------- | ----------------- |
+| 1 | codex | P1 | Bilingual halves impose different terms (ja: fee for any 15+ min late arrival; en: only when it cannot be accommodated) | Fix | Confirmed in `waiver-template.ts`. ja/ko clauses aligned with English (Deviation 13); `/ja/templates/bilingual-pet-grooming-waiver` now shows matching late-arrival, skin-aftercare and senior terms. |
+| 2 | agy | P1 | Explicit width/height on home images without `height: auto` renders the hero 896 px tall | Fix | Confirmed (regression from step 15). `height: auto` on `.hero-visual-frame img` and `.scenario-card-img`; browser: hero 398×298 and cards 302×227 (4:3), `srcSet` picks the 640 px file at 1024 px. |
+| 3 | codex | P1 | Home copy tells salons to paste the link for real clients, but intake is a browser-isolated demo | Fix | Works-alongside copy (4 locales) and `/llms.txt` now say salon accounts are not open yet and the flow can be tried as a public demo. |
+| 4 | codex | P1 | "Customise it" opens the general generator with different defaults (100% vs the template's 50%) | Fix | Relabelled in 4 locales as creating your own agreement in the free generator (a separate, general tool). |
+| 5 | codex | P2 | FAQ promises free-text translation that demo mode does not do | Fix | Languages FAQ (4 locales) distinguishes the 4-language interface/presets/waiver from AI translation of free-text notes. |
+| 6 | codex, agy | P2 | Blocked localStorage makes the in-page switcher do nothing | Fix | In-memory fallback used only when storage access throws (cross-tab sync unchanged). |
+| 7 | codex, agy | P2 | Single-clause templates tell readers to replace placeholders that are not in the clause | Fix | First customise bullet of the 4 single-clause slugs (4 locales) now says to add salon name, city and a signature line; full and bilingual keep the replace instruction. |
+| 8 | codex, agy | P2/P3 | English labels on localized pages (generator eyebrow, hero caption, scenario breeds, breadcrumb aria-label) | Fix | All localized; curl: no "Free Salon Utility" on `/ko/waiver-generator`, Japanese hero caption on `/ja`, `aria-label="パンくずリスト"`. |
+| 9 | codex | P2 | Clipboard failures are silent (template button) or unhandled (generator) | Fix | Both catch the error and show a localized "select and copy manually" message. |
+| 10 | agy | P3 | Two AEO cards sit in the three-column steps grid | Fix | New responsive `.two-col-grid`; browser: two equal columns. |
+
+No further round (dev-loop rule). Verification after the fixes: `npm run lint` (0 errors), `npm run build`, 16 HTTP checks (aligned ja/ko clauses on the bilingual and cancellation pages, localized eyebrow/caption/breadcrumb, new customise bullet on single-clause pages only, softened 3-strike wording, availability line in `/llms.txt`, relabelled CTA, sitemap still 36 URLs, 4 JSON-LD blocks on `/ja`, intake 200) and the browser layout check above.
+Not verified: clipboard-denied and storage-blocked behaviour in a real browser (code paths only), Lighthouse budgets, native-speaker review of zh/ja/ko copy and the aligned ja/ko agreement text, external validators and Search Console.
