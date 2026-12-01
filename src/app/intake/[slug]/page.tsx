@@ -15,7 +15,11 @@ import {
 } from "lucide-react";
 import { useLocale } from "@/components/LocaleProvider";
 import { STYLE_PRESET_LABELS } from "@/lib/i18n";
-import { BREED_OPTIONS, guessBreedFromImageHint } from "@/lib/breeds";
+import { BREED_OPTIONS, getBreedById } from "@/lib/breeds";
+import {
+  detectBreedFromPhoto,
+  warmUpVisionModels,
+} from "@/lib/vision-breed-detector";
 import { SignaturePad } from "@/components/SignaturePad";
 import {
   CoatAssessment,
@@ -140,9 +144,17 @@ export default function IntakePage() {
   const [salon, setSalon] = useState<SalonConfig | null>(null);
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
 
-  // Step 1: Photo-First Coat & Auto-Detected Breed
+  // Step 1: Photo-First Coat & Neural Auto-Detected Breed
   const [coatPhotoUrl, setCoatPhotoUrl] = useState<string>("/images/boba.jpg");
-  const [autoDetectedTag, setAutoDetectedTag] = useState<string>("Goldendoodle");
+  const [petCropUrl, setPetCropUrl] = useState<string | null>(null);
+  const [detectingBreed, setDetectingBreed] = useState<boolean>(false);
+  const [aiCandidateIds, setAiCandidateIds] = useState<string[]>([
+    "goldendoodle",
+    "labradoodle",
+    "toy_poodle",
+  ]);
+  const [breedConfidence, setBreedConfidence] = useState<number | null>(94);
+  const [noPetWarning, setNoPetWarning] = useState<boolean>(false);
   const [petName, setPetName] = useState("Boba");
   const [breedId, setBreedId] = useState("goldendoodle");
   const [weightLbs, setWeightLbs] = useState(38);
@@ -193,8 +205,7 @@ export default function IntakePage() {
   const [submittedId, setSubmittedId] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const selectedBreedObj =
-    BREED_OPTIONS.find((b) => b.id === breedId) || BREED_OPTIONS[0];
+  const selectedBreedObj = getBreedById(breedId);
   const breedDisplayName = selectedBreedObj.label.en;
 
   useEffect(() => {
@@ -204,14 +215,19 @@ export default function IntakePage() {
         if (d.salon) setSalon(d.salon);
       })
       .catch(() => {});
+
+    // Quietly pre-warm WebGL COCO-SSD + MobileNetV2 models in the background
+    warmUpVisionModels().catch(() => {});
   }, []);
 
   const loadSampleDog = (sample: (typeof SAMPLE_DOGS)[number]) => {
     setCoatPhotoUrl(sample.img);
+    setPetCropUrl(null);
+    setNoPetWarning(false);
     setPetName(sample.petName);
     setBreedId(sample.breedId);
-    const matched = BREED_OPTIONS.find((b) => b.id === sample.breedId);
-    setAutoDetectedTag(matched ? matched.label[locale] : sample.breedId);
+    setAiCandidateIds([sample.breedId]);
+    setBreedConfidence(96);
     setWeightLbs(sample.weightLbs);
     setAgeYears(sample.ageYears);
     setWeeksSinceLastGroom(sample.weeksSinceLastGroom);
@@ -223,16 +239,34 @@ export default function IntakePage() {
   const handleCoatFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const guessed = guessBreedFromImageHint(file.name);
-    setBreedId(guessed.id);
-    setWeightLbs(guessed.defaultWeightLbs);
-    setAutoDetectedTag(guessed.label[locale]);
 
     const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") {
-        setCoatPhotoUrl(reader.result);
-        setAssessment(null);
+    reader.onload = async () => {
+      if (typeof reader.result !== "string") return;
+      const dataUrl = reader.result;
+      setCoatPhotoUrl(dataUrl);
+      setPetCropUrl(null);
+      setNoPetWarning(false);
+      setAssessment(null);
+      setDetectingBreed(true);
+
+      try {
+        const detection = await detectBreedFromPhoto(dataUrl);
+        if (detection.petFound) {
+          setBreedId(detection.primaryBreedId);
+          setWeightLbs(detection.estimatedWeightLbs);
+          setAiCandidateIds(detection.candidateBreedIds);
+          setPetCropUrl(detection.petCropDataUrl || null);
+          setBreedConfidence(Math.round(detection.confidence * 100));
+          setNoPetWarning(false);
+        } else {
+          setNoPetWarning(true);
+          setBreedConfidence(null);
+        }
+      } catch (err) {
+        console.warn("Vision breed detection failed:", err);
+      } finally {
+        setDetectingBreed(false);
       }
     };
     reader.readAsDataURL(file);
@@ -482,7 +516,7 @@ export default function IntakePage() {
         <div className="surface-card" style={{ padding: "28px 28px 32px" }}>
           {step === 1 && (
             <div style={{ display: "flex", flexDirection: "column", gap: 22 }}>
-              {/* Photo-First Upload */}
+              {/* Photo-First Upload with Real Neural Vision Detection */}
               <label className="upload-dropzone" htmlFor="coat-photo-input">
                 <input
                   id="coat-photo-input"
@@ -495,25 +529,41 @@ export default function IntakePage() {
                   style={{
                     display: "flex",
                     alignItems: "center",
-                    gap: 18,
+                    gap: 16,
                     justifyContent: "center",
                     flexWrap: "wrap",
                   }}
                 >
                   {coatPhotoUrl && (
-                    <img
-                      src={coatPhotoUrl}
-                      alt="Uploaded pet coat"
-                      style={{
-                        width: 136,
-                        height: 102,
-                        borderRadius: 12,
-                        objectFit: "cover",
-                        border: "1px solid var(--border-hairline)",
-                      }}
-                    />
+                    <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                      <img
+                        src={coatPhotoUrl}
+                        alt="Uploaded pet coat"
+                        style={{
+                          width: 136,
+                          height: 102,
+                          borderRadius: 12,
+                          objectFit: "cover",
+                          border: "1px solid var(--border-hairline)",
+                        }}
+                      />
+                      {petCropUrl && (
+                        <img
+                          src={petCropUrl}
+                          alt="AI zoomed pet crop"
+                          title="AI detected pet region"
+                          style={{
+                            width: 68,
+                            height: 68,
+                            borderRadius: 12,
+                            objectFit: "cover",
+                            border: "2px solid var(--sage)",
+                          }}
+                        />
+                      )}
+                    </div>
                   )}
-                  <div style={{ textAlign: "left" }}>
+                  <div style={{ textAlign: "left", maxWidth: 360 }}>
                     <div
                       style={{
                         display: "inline-flex",
@@ -534,23 +584,96 @@ export default function IntakePage() {
                     >
                       {t.intake.uploadCoatHint}
                     </div>
-                    {autoDetectedTag && (
-                      <div style={{ marginTop: 8 }}>
+                    <div style={{ marginTop: 8 }}>
+                      {detectingBreed ? (
+                        <span className="badge badge-amber">
+                          <Sparkles size={12} />
+                          {locale === "zh"
+                            ? "AI 正在扫描识别照片中的爱宠..."
+                            : locale === "ja"
+                              ? "AIが写真からペットを解析中..."
+                              : locale === "ko"
+                                ? "AI가 사진 속 반려동물을 분석 중..."
+                                : "Scanning photo with AI Vision..."}
+                        </span>
+                      ) : noPetWarning ? (
+                        <span className="badge badge-amber">
+                          <AlertTriangle size={12} />
+                          {locale === "zh"
+                            ? "未清晰识别到犬猫主体，请在下方选择品种"
+                            : locale === "ja"
+                              ? "ペットがはっきり検出されませんでした。下から選択してください"
+                              : locale === "ko"
+                                ? "반려동물이 명확히 감지되지 않았습니다. 아래에서 선택해 주세요"
+                                : "Could not clearly isolate pet — please select breed below"}
+                        </span>
+                      ) : (
                         <span className="badge badge-sage">
                           <Sparkles size={12} />
                           {locale === "zh"
-                            ? `AI 识别犬种：${autoDetectedTag}`
+                            ? `AI 视觉识别：${selectedBreedObj.label.zh}${breedConfidence ? ` (${breedConfidence}%)` : ""}`
                             : locale === "ja"
-                              ? `AI 判定犬種：${autoDetectedTag}`
+                              ? `AI 画像判定：${selectedBreedObj.label.ja}${breedConfidence ? ` (${breedConfidence}%)` : ""}`
                               : locale === "ko"
-                                ? `AI 자동 인식 견종: ${autoDetectedTag}`
-                                : `AI Detected from Photo: ${autoDetectedTag}`}
+                                ? `AI 비전 인식: ${selectedBreedObj.label.ko}${breedConfidence ? ` (${breedConfidence}%)` : ""}`
+                                : `AI Vision Match: ${selectedBreedObj.label.en}${breedConfidence ? ` (${breedConfidence}%)` : ""}`}
                         </span>
-                      </div>
-                    )}
+                      )}
+                    </div>
                   </div>
                 </div>
               </label>
+
+              {/* Top-3 AI Photo Candidate Chips (for close spitz / doodle / poodle cousins) */}
+              {!detectingBreed && !noPetWarning && aiCandidateIds.length > 1 && (
+                <div
+                  style={{
+                    padding: "12px 14px",
+                    borderRadius: 12,
+                    background: "var(--surface-muted)",
+                    border: "1px solid var(--border-hairline)",
+                  }}
+                >
+                  <div
+                    style={{
+                      fontSize: "0.78rem",
+                      fontWeight: 600,
+                      color: "var(--ink-secondary)",
+                      marginBottom: 8,
+                    }}
+                  >
+                    {locale === "zh"
+                      ? "✦ AI 照片最相近品种（点击可一键切换）："
+                      : locale === "ja"
+                        ? "✦ AI 写真から推定された近い犬種（タップで切替）："
+                        : locale === "ko"
+                          ? "✦ AI 사진 유사 견종 후보 (터치하여 변경):"
+                          : "✦ Closest AI Photo Matches (tap to switch):"}
+                  </div>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                    {aiCandidateIds.map((cid) => {
+                      const b = getBreedById(cid);
+                      const active = breedId === cid;
+                      return (
+                        <button
+                          key={cid}
+                          type="button"
+                          onClick={() => {
+                            setBreedId(b.id);
+                            setWeightLbs(b.defaultWeightLbs);
+                            setAssessment(null);
+                          }}
+                          className={`btn btn-sm ${active ? "btn-primary" : "btn-secondary"}`}
+                          style={{ padding: "5px 12px", fontSize: "0.78rem" }}
+                        >
+                          {active ? "✓ " : ""}
+                          {b.label[locale]}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
               <div>
                 <div
@@ -578,7 +701,7 @@ export default function IntakePage() {
                 </div>
               </div>
 
-              {/* Popular Breed Quick-Tap Chips */}
+              {/* Popular Breed Quick-Tap Chips + Full 25-Breed Dropdown */}
               <div>
                 <div
                   style={{
@@ -605,7 +728,6 @@ export default function IntakePage() {
                       onClick={() => {
                         setBreedId(b.id);
                         setWeightLbs(b.defaultWeightLbs);
-                        setAutoDetectedTag(b.label[locale]);
                         setAssessment(null);
                       }}
                       className={`btn btn-sm ${
@@ -626,7 +748,6 @@ export default function IntakePage() {
                     setBreedId(e.target.value);
                     if (next) {
                       setWeightLbs(next.defaultWeightLbs);
-                      setAutoDetectedTag(next.label[locale]);
                     }
                     setAssessment(null);
                   }}

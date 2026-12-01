@@ -387,3 +387,67 @@ Return ONLY strict JSON: { "en": "...", "zh": "...", "ja": "...", "ko": "..." }`
     ko: sourceLocale === "ko" ? clean : `[보호자 메모 (${sourceLocale.toUpperCase()})] ${clean} — (API 키 연결 시 자동 번역)`,
   };
 }
+
+export interface DetectBreedLLMResult {
+  providerUsed: AIProviderMode;
+  petFound: boolean;
+  primaryBreedId?: string;
+  candidateBreedIds?: string[];
+  estimatedWeightLbs?: number;
+  confidence?: number;
+}
+
+export async function detectBreedWithLLM(
+  imageDataUrl: string,
+  allowedBreedIds: string[]
+): Promise<DetectBreedLLMResult> {
+  const provider = getActiveProvider();
+  if (provider === "demo") {
+    return { providerUsed: "demo", petFound: false };
+  }
+
+  const prompt = `Inspect this pet photo carefully (note background room/furniture scale if the pet is small vs large).
+Identify whether a dog or cat is visible, and pick the closest matching breed IDs from this exact list:
+${allowedBreedIds.join(", ")}
+
+Return ONLY strict JSON:
+{
+  "petFound": boolean,
+  "primaryBreedId": "one ID from list",
+  "candidateBreedIds": ["up to 3 closest IDs from list starting with primaryBreedId"],
+  "estimatedWeightLbs": number,
+  "confidence": 0.0 to 1.0
+}`;
+
+  const llmRes = await callVisionLLM<{
+    petFound: boolean;
+    primaryBreedId: string;
+    candidateBreedIds: string[];
+    estimatedWeightLbs?: number;
+    confidence?: number;
+  }>(prompt, imageDataUrl);
+
+  if (
+    llmRes.data &&
+    typeof llmRes.data.petFound === "boolean" &&
+    llmRes.data.primaryBreedId &&
+    allowedBreedIds.includes(llmRes.data.primaryBreedId)
+  ) {
+    const validCandidates = (llmRes.data.candidateBreedIds || [])
+      .filter((id) => allowedBreedIds.includes(id))
+      .slice(0, 3);
+    if (!validCandidates.includes(llmRes.data.primaryBreedId)) {
+      validCandidates.unshift(llmRes.data.primaryBreedId);
+    }
+    return {
+      providerUsed: llmRes.provider,
+      petFound: llmRes.data.petFound,
+      primaryBreedId: llmRes.data.primaryBreedId,
+      candidateBreedIds: validCandidates.slice(0, 3),
+      estimatedWeightLbs: llmRes.data.estimatedWeightLbs,
+      confidence: llmRes.data.confidence ?? 0.92,
+    };
+  }
+
+  return { providerUsed: "demo", petFound: false };
+}

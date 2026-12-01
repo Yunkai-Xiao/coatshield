@@ -31,12 +31,16 @@ Salons rarely want to rip out **MoeGo**, **Square Appointments**, **Vagaro**, **
 ### Problem Identified During UX Review
 Free-text `"Breed / Mix"` inputs cause constant spelling variations (*"golden doddle"*, *"miniature poodel"*, *"teddy"*, *"マルプー"*), breaking automated coat-group pricing and slowing mobile pet parents down on their phones.
 
-### Solution Built (`src/lib/breeds.ts` & `src/app/intake/[slug]/page.tsx`)
+### Solution Built (`src/lib/vision-breed-detector.ts`, `src/lib/breeds.ts` & `/api/detect-breed`)
 1. **Photo-First Step:** The very first action on `/intake/[slug]` is snapping or uploading the pet's photo.
-2. **AI Breed Guess Badge:** Vision AI inspects the image and displays `✦ AI detected from photo: Goldendoodle` (localized across `EN / 中文 / 日本語 / 한국어`), automatically pre-selecting the breed and a sensible default weight.
-3. **One-Tap Popular Breed Chips + 20-Breed Localized Dropdown:**
-   - 7 quick-tap pills for top urban boutique breeds (*Goldendoodle, Toy/Mini Poodle, Bichon Frise, Maltese, Maltipoo/Cavapoo, Shih Tzu, Pomeranian*).
-   - Full 20-option dropdown (including Corgi, Shiba Inu, Yorkie, Mini Schnauzer, Labradoodle/Bernedoodle, Golden Retriever, Samoyed/Husky, Cavalier, Westie, Frenchie/Pug, Long-Haired Cat, Small Mix, Medium–Large Mix) mapped to coat groups (`curly`, `long_silky`, `double_coat`, `wire`, `short_smooth`).
+2. **Real 2-Stage Neural Computer Vision (Zero API Keys Needed + Optional Multimodal LLM Upgrade):**
+   - **When `GEMINI_API_KEY` / `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` is configured:** `/api/detect-breed` runs Multimodal LLM Vision directly on the uploaded photo.
+   - **Out-of-the-Box Free Tier (Zero API Keys):** Runs a genuine two-stage WebGL neural pipeline directly in the browser (`@tensorflow/tfjs`):
+     1. **`COCO-SSD` (`lite_mobilenet_v2`) Object Localization:** Detects the `dog` or `cat` bounding box inside wide indoor/outdoor photos (ignoring kitchen ovens, furniture, and background clutter), estimates indoor scale cues (`isSmallIndoorPet`), and crops a zoomed-in `256×256` focus thumbnail of the pet.
+     2. **`MobileNetV2` (`1.0`, 1,000 ImageNet classes) Cropped Breed Classification:** Classifies the cropped pet across all 120 Stanford dog & cat synsets with composite disambiguation rules (e.g., distinguishing *Japanese Spitz / American Eskimo* vs *Pomeranian* vs *Samoyed*, and *Goldendoodle* vs *Toy Poodle* vs *Maltese*) and surfaces **Top-3 Closest AI Photo Matches** as 1-tap chips.
+3. **One-Tap Popular Breed Chips + 25-Breed Localized Dropdown:**
+   - 8 quick-tap pills for top urban boutique breeds (*Goldendoodle, Toy/Mini Poodle, Bichon Frise, Maltese, Japanese Spitz / American Eskimo, Pomeranian, Maltipoo/Cavapoo, Shih Tzu*).
+   - Full 25-option dropdown mapped to coat groups (`curly`, `long_silky`, `double_coat`, `wire`, `short_smooth`).
 
 ---
 
