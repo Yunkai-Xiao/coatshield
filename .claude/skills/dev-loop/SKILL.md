@@ -20,7 +20,7 @@ Keep the user's task list current with one step per phase below.
 
 1. Spawn the `planner` agent (`.claude/agents/planner.md`, runs on Fable). If that agent type is not available (agent definitions load at session start, so a session that predates the file won't have it), spawn a `general-purpose` agent with `model: fable` whose brief starts with "Act as the planner defined in `.claude/agents/planner.md`: read it and follow it exactly; the only file you may write is the plan." Its brief: the task verbatim, plus anything the user said in this conversation that constrains it (decisions, preferences, things ruled out). It writes `docs/plans/YYYY-MM-DD-<slug>.md`.
 2. Read the whole plan yourself. If a step is vague, contradicts the code, or misses a Next.js 16 constraint, send it back to the same planner agent (SendMessage) with the specific problem. Do not quietly rewrite the plan yourself.
-3. **Gate:** show the user the plan path, a short summary, and the open questions, and ask for approval. Do not write code until the user approves. Apply the changes they ask for via the planner, then set `Status: approved` in the plan.
+3. **No approval gate by default** (owner preference): once the plan passes your own review, set `Status: approved (implementer review; open-question defaults accepted)` and go straight to Phase 2, telling the user in one line what the plan does. Stop and ask only when an open question is genuinely the owner's call: spending money, choosing which third party receives client data, legal wording, or a change to the product's scope or pricing.
 
 ## Phase 2: Implement (Opus)
 
@@ -28,7 +28,7 @@ Keep the user's task list current with one step per phase below.
 2. If reality forces a deviation from the plan, make the smallest sensible change and record it under a `## Deviations` heading in the plan, with the reason. Stop and ask the user if the deviation changes the goal or scope.
 3. Each new user-visible string gets en / zh / ja / ko entries.
 4. Before review, `npm run lint` and `npm run build` must pass. Fix failures yourself; reviewers' time is for things tools can't catch.
-5. Do not commit yet unless the user has asked you to.
+5. Do not commit before the independent review; commit after Phase 4/5 (see Phase 6).
 
 ## Phase 3: Independent review (Codex + Antigravity)
 
@@ -68,8 +68,8 @@ Run a second round only if round 1 led to a fix for any P0/P1, or to changes bey
 ## Phase 6: Hand-off
 
 - Set the plan's `Status: implemented`.
-- Tell the user: what was built, the review verdicts, what was fixed / rejected / deferred (with the plan path), and anything not verified (needs a browser, live API key, database).
-- Offer to commit (code + plan together; `.reviews/` is git-ignored) and, if they want, to open a PR. Deferred findings are follow-up tasks.
+- Commit on the feature branch without asking (code + plan together; `.reviews/` is git-ignored). Push, open a PR, or deploy only after the user says so: those leave this machine.
+- Tell the user: what was built, the review verdicts, what was fixed / rejected / deferred (with the plan path), and anything not verified (needs a browser, live API key, database). Deferred findings are follow-up tasks; continue with the next roadmap phase unless the user said otherwise.
 
 ## Skipping phases
 
