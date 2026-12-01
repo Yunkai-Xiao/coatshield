@@ -4,6 +4,7 @@ import {
   getBreedById,
   mapClassificationsToBreedCandidates,
 } from "./breeds";
+import { apiPaths } from "@/shared/api/paths";
 
 export interface VisionBreedDetectionResult {
   petFound: boolean;
@@ -142,7 +143,7 @@ export async function detectBreedFromPhoto(
   if (options.useServerVision) {
     try {
       const compressedDataUrl = workCanvas.toDataURL("image/jpeg", 0.78);
-      const res = await fetch("/api/detect-breed", {
+      const res = await fetch(apiPaths.detectBreed, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ imageDataUrl: compressedDataUrl }),

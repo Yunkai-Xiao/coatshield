@@ -1,0 +1,184 @@
+// The behaviour every Repos implementation must have (run by repos.test.ts for each one).
+import { describe, expect, test } from "vitest";
+import type { IntakePatch, Repos, WriteScope } from "@/server/repos/types";
+import type { SalonPolicyUpdate } from "@/shared/schemas/salon";
+import { makeIntakeRecord } from "../../helpers/fixtures";
+
+export interface ContractSubject {
+  repos: Repos;
+  /** Cards a new scope sees (the seeds). */
+  baseline: number;
+  scopeA: WriteScope;
+  scopeB: WriteScope;
+}
+
+let counter = 0;
+function newRecord() {
+  counter += 1;
+  return makeIntakeRecord({
+    id: `cs-contract${String(counter).padStart(4, "0")}`,
+    // Later than any seed, so it sorts first.
+    createdAt: new Date(Date.parse("2030-01-01T00:00:00Z") + counter).toISOString(),
+  });
+}
+
+const NOBODY = { sandboxId: null };
+
+export function repoContract(name: string, make: () => ContractSubject) {
+  describe(name, () => {
+    test("a new scope lists the baseline", async () => {
+      const { repos, baseline, scopeA } = make();
+      expect(await repos.intakes.list(scopeA)).toHaveLength(baseline);
+      expect(await repos.intakes.list(NOBODY)).toHaveLength(baseline);
+    });
+
+    test("add puts the card first in its own scope only", async () => {
+      const { repos, baseline, scopeA, scopeB } = make();
+      const record = newRecord();
+      const added = await repos.intakes.add(scopeA, record);
+      expect(added).toEqual(record);
+      const listA = await repos.intakes.list(scopeA);
+      expect(listA).toHaveLength(baseline + 1);
+      expect(listA[0]).toEqual(record);
+      expect(await repos.intakes.list(scopeB)).toHaveLength(baseline);
+      expect(await repos.intakes.list(NOBODY)).toHaveLength(baseline);
+    });
+
+    test("exists is true only in the owning scope", async () => {
+      const { repos, scopeA, scopeB } = make();
+      const record = newRecord();
+      await repos.intakes.add(scopeA, record);
+      expect(await repos.intakes.exists(scopeA, record.id)).toBe(true);
+      expect(await repos.intakes.exists(scopeB, record.id)).toBe(false);
+      expect(await repos.intakes.exists(NOBODY, record.id)).toBe(false);
+      expect(await repos.intakes.exists(scopeA, "cs-unknown")).toBe(false);
+    });
+
+    test("update returns the updated record and is invisible elsewhere", async () => {
+      const { repos, scopeA, scopeB } = make();
+      const record = newRecord();
+      await repos.intakes.add(scopeA, record);
+      const updated = await repos.intakes.update(scopeA, record.id, {
+        status: "approved",
+        internalGroomerNote: "Bring the small clippers",
+      });
+      expect(updated).toEqual({
+        ...record,
+        status: "approved",
+        internalGroomerNote: "Bring the small clippers",
+      });
+      expect((await repos.intakes.list(scopeA))[0].status).toBe("approved");
+      expect(await repos.intakes.update(scopeB, record.id, { status: "approved" })).toBeNull();
+      expect(await repos.intakes.remove(scopeB, record.id)).toBe(false);
+      expect(await repos.intakes.exists(scopeA, record.id)).toBe(true);
+    });
+
+    test("an update with only undefined fields changes nothing", async () => {
+      const { repos, scopeA } = make();
+      const record = newRecord();
+      await repos.intakes.add(scopeA, record);
+      const updated = await repos.intakes.update(scopeA, record.id, {
+        status: undefined,
+        internalGroomerNote: "x",
+      });
+      expect(updated?.status).toBe(record.status);
+    });
+
+    test("remove then exists is false", async () => {
+      const { repos, baseline, scopeA } = make();
+      const record = newRecord();
+      await repos.intakes.add(scopeA, record);
+      expect(await repos.intakes.remove(scopeA, record.id)).toBe(true);
+      expect(await repos.intakes.exists(scopeA, record.id)).toBe(false);
+      expect(await repos.intakes.list(scopeA)).toHaveLength(baseline);
+      expect(await repos.intakes.remove(scopeA, record.id)).toBe(false);
+    });
+
+    test("salons.get returns the defaults for a new scope", async () => {
+      const { repos, scopeA } = make();
+      expect(await repos.salons.get(scopeA)).toEqual(await repos.salons.get(NOBODY));
+    });
+
+    test("updatePolicy is per scope and never changes the slug", async () => {
+      const { repos, scopeA, scopeB } = make();
+      const defaults = await repos.salons.get(NOBODY);
+      const updated = await repos.salons.updatePolicy(scopeA, {
+        dematRatePer15Min: 42,
+        threeStrikeMattingRule: false,
+      });
+      expect(updated).toEqual({ ...defaults, dematRatePer15Min: 42, threeStrikeMattingRule: false });
+      expect(await repos.salons.get(scopeA)).toEqual(updated);
+      expect(await repos.salons.get(scopeB)).toEqual(defaults);
+      expect((await repos.salons.get(scopeA)).slug).toBe(defaults.slug);
+
+      const again = await repos.salons.updatePolicy(scopeA, { cancellationHours: 12 });
+      expect(again.dematRatePer15Min).toBe(42);
+      expect(again.cancellationHours).toBe(12);
+    });
+
+    test("updatePolicy stores only the editable policy fields", async () => {
+      const { repos, scopeA } = make();
+      const defaults = await repos.salons.get(NOBODY);
+      // A SalonConfig-shaped object is structurally assignable to SalonPolicyUpdate.
+      const smuggled = {
+        ...defaults,
+        slug: "evil",
+        currency: "USD",
+        address: "1 Evil St",
+        dematRatePer15Min: 33,
+      } as unknown as SalonPolicyUpdate;
+      const updated = await repos.salons.updatePolicy(scopeA, smuggled);
+      const stored = await repos.salons.get(scopeA);
+      for (const salon of [updated, stored]) {
+        expect(salon.slug).toBe(defaults.slug);
+        expect(salon.currency).toBe(defaults.currency);
+        expect(salon.address).toBe(defaults.address);
+        expect(salon.dematRatePer15Min).toBe(33);
+      }
+    });
+
+    test("update stores only status and internalGroomerNote", async () => {
+      const { repos, scopeA } = make();
+      const record = newRecord();
+      await repos.intakes.add(scopeA, record);
+      const smuggled = { status: "approved", ownerName: "Evil", salonSlug: "evil" } as unknown as IntakePatch;
+      const updated = await repos.intakes.update(scopeA, record.id, smuggled);
+      const stored = (await repos.intakes.list(scopeA))[0];
+      for (const intake of [updated!, stored]) {
+        expect(intake.status).toBe("approved");
+        expect(intake.ownerName).toBe(record.ownerName);
+        expect(intake.salonSlug).toBe(record.salonSlug);
+      }
+    });
+
+    test("returned objects can be mutated without changing later reads", async () => {
+      const { repos, scopeA } = make();
+      const record = newRecord();
+      const added = await repos.intakes.add(scopeA, record);
+      added.ownerName = "Mutated";
+      record.petName = "Mutated";
+      const listed = await repos.intakes.list(scopeA);
+      listed[0].assessment.mattingRisk = "low";
+      listed[0].status = "approved";
+      const again = (await repos.intakes.list(scopeA))[0];
+      expect(again.ownerName).not.toBe("Mutated");
+      expect(again.petName).not.toBe("Mutated");
+      expect(again.assessment.mattingRisk).toBe("high");
+      expect(again.status).toBe("pending");
+
+      const seedsBefore = await repos.intakes.list(NOBODY);
+      for (const seed of seedsBefore) {
+        seed.assessment.mattingZones.push("Mutated");
+        seed.temperament.medicalNotes = "Mutated";
+      }
+      expect(JSON.stringify(await repos.intakes.list(NOBODY))).not.toContain("Mutated");
+
+      const salon = await repos.salons.get(scopeA);
+      salon.languages.push("en");
+      salon.name = "Mutated";
+      const salonAgain = await repos.salons.get(scopeA);
+      expect(salonAgain.name).not.toBe("Mutated");
+      expect(salonAgain.languages).toHaveLength(4);
+    });
+  });
+}

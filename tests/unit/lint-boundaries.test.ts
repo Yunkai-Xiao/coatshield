@@ -1,0 +1,120 @@
+// Proves the layer boundaries in eslint.config.mjs fail when crossed (and stay quiet when not),
+// by linting virtual files at real paths. "zz-probe" files do not exist on disk.
+import { fileURLToPath } from "node:url";
+import { ESLint } from "eslint";
+import { describe, expect, test } from "vitest";
+
+const root = fileURLToPath(new URL("../../", import.meta.url));
+const eslint = new ESLint({ cwd: root });
+
+async function boundaryErrors(filePath: string, code: string): Promise<string[]> {
+  const [result] = await eslint.lintText(code, { filePath: root + filePath });
+  return result.messages
+    .filter((m) => m.ruleId === "no-restricted-imports" || m.ruleId === "no-restricted-syntax")
+    .map((m) => `${m.ruleId}: ${m.message}`);
+}
+
+const USE_CLIENT = '"use client";\n';
+
+const mustFail: [string, string][] = [
+  ["src/app/(default)/dashboard/zz-probe.tsx", 'import { intakeService } from "@/server/container";\nexport const x = intakeService;\n'],
+  ["src/components/zz-probe.tsx", USE_CLIENT + 'import { logEvent } from "../server/log";\nexport const x = logEvent;\n'],
+  ["src/components/zz-probe.tsx", USE_CLIENT + 'import fs from "node:fs";\nexport const x = fs;\n'],
+  ["src/components/zz-probe.tsx", USE_CLIENT + "export const x = process.env.GEMINI_API_KEY;\n"],
+  ["src/app/(default)/zz-probe.tsx", 'export async function f() {\n  return await import("@/server/container");\n}\n'],
+  ["src/components/marketing/zz-probe.tsx", 'import * as tf from "@tensorflow/tfjs";\nexport const x = tf;\n'],
+  ["src/lib/zz-probe.ts", 'import { logEvent } from "@/server/log";\nexport const x = logEvent;\n'],
+  ["src/shared/zz-probe.ts", 'import { useState } from "react";\nexport const x = useState;\n'],
+  ["src/shared/zz-probe.ts", USE_CLIENT + "export const x = 1;\n"],
+  ["src/app/api/v1/zz/route.ts", 'import { jsonRepos } from "@/server/repos/json";\nexport const x = jsonRepos;\n'],
+  ["src/app/api/v1/zz/route.ts", 'import fs from "fs";\nexport const x = fs;\n'],
+  ["src/app/api/v1/zz/route.ts", 'import { liveAi } from "@/server/ai/provider";\nexport const x = liveAi;\n'],
+  ["src/app/api/v1/zz/route.ts", 'import { createIntakeService } from "@/server/services/intakes";\nexport const x = createIntakeService;\n'],
+  ["src/server/services/zz-probe.ts", 'import { NextResponse } from "next/server";\nexport const x = NextResponse;\n'],
+  ["src/server/services/zz-probe.ts", 'import { useState } from "react";\nexport const x = useState;\n'],
+  ["src/server/services/zz-probe.ts", 'import fs from "fs";\nexport const x = fs;\n'],
+  ["src/server/services/zz-probe.ts", 'import { jsonRepos } from "@/server/repos/json";\nexport const x = jsonRepos;\n'],
+  ["src/server/services/zz-probe.ts", 'import { jsonRepos } from "../repos/json";\nexport const x = jsonRepos;\n'],
+  ["src/server/services/zz-probe.ts", "export const x = process.env.X;\n"],
+  ["src/server/services/zz-probe.ts", USE_CLIENT + "export const x = 1;\n"],
+  ["src/server/ai/zz-probe.ts", 'import fs from "fs";\nexport const x = fs;\n'],
+  ["src/server/zz-probe.ts", 'import { Navbar } from "@/components/Navbar";\nexport const x = Navbar;\n'],
+  // Relative and dynamic spellings of the same boundaries (review round 1).
+  ["src/app/api/v1/intakes/route.ts", 'import { serverEnv } from "../../../../server/config/env";\nexport const x = serverEnv;\n'],
+  ["src/app/api/v1/intakes/route.ts", 'import { logEvent } from "../../../../server/log";\nexport const x = logEvent;\n'],
+  ["src/app/api/v1/intakes/route.ts", 'export const f = () => import("@/server/services/intakes");\n'],
+  ["src/app/api/v1/intakes/route.ts", 'export const f = () => import("../../../../server/repos/json/store");\n'],
+  ["src/server/services/zz-probe.ts", 'export const f = () => import("../repos/json");\n'],
+  ["src/server/services/zz-probe.ts", 'export const f = () => import("@/server/ai/provider");\n'],
+  ["src/server/zz-probe.ts", 'import { jsonRepos } from "./repos/json";\nexport const x = jsonRepos;\n'],
+  // The SEO env exception is an allowlist of public names.
+  ["src/lib/seo/site.ts", "export const x = process.env.OPENAI_API_KEY;\n"],
+  ["src/lib/seo/site.ts", 'export const x = process.env["NEXT_PUBLIC_SITE_URL"];\n'],
+  ["src/lib/seo/metadata.ts", "const { GEMINI_API_KEY } = process.env;\nexport const x = GEMINI_API_KEY;\n"],
+  ["src/lib/seo/metadata.ts", "const env = process.env;\nexport const x = env.NEXT_PUBLIC_SITE_URL;\n"],
+  // Content and SEO code must not import app code (blocks 3 and 4 keep block 2's rule).
+  ["src/content/zz-probe.ts", 'import Page from "@/app/(default)/page";\nexport const x = Page;\n'],
+  ["src/lib/seo/zz-probe.ts", 'import Page from "@/app/(default)/page";\nexport const x = Page;\n'],
+  ["src/lib/seo/site.ts", 'import Page from "@/app/(default)/page";\nexport const x = Page;\n'],
+  // Environment reads everywhere in src, by any spelling (review round 2).
+  ["src/lib/seo/site.ts", 'import { env } from "node:process";\nexport const x = env.OPENAI_API_KEY;\n'],
+  ["src/instrumentation.ts", "export const x = process.env.OPENAI_API_KEY;\n"],
+  ["src/proxy.ts", "export const x = process.env.ANTHROPIC_API_KEY;\n"],
+  ["src/middleware.ts", 'import process from "process";\nexport const x = process.env.X;\n'],
+  ["src/server/services/zz-probe.ts", 'const p = require("node:process");\nexport const x = p.env.X;\n'],
+  ["src/server/services/zz-probe.ts", 'export const f = () => import("node:process");\n'],
+  ["src/lib/zz-probe.ts", "export const x = globalThis.process.env.X;\n"],
+  // Filesystem by import() / require(), and UI code by relative path or import().
+  ["src/server/services/zz-probe.ts", 'export async function f() {\n  return await import("node:fs/promises");\n}\n'],
+  ["src/server/services/zz-probe.ts", 'const fs = require("fs");\nexport const x = fs;\n'],
+  ["src/instrumentation.ts", 'import fs from "node:fs";\nexport const x = fs;\n'],
+  ["src/server/services/zz-probe.ts", 'import { Navbar } from "../../components/Navbar";\nexport const x = Navbar;\n'],
+  ["src/server/services/zz-probe.ts", 'import { UI } from "../../content/marketing";\nexport const x = UI;\n'],
+  ["src/server/zz-probe.ts", 'export const f = () => import("../components/Navbar");\n'],
+  ["src/app/api/v1/zz/route.ts", 'import { Navbar } from "../../../../components/Navbar";\nexport const x = Navbar;\n'],
+];
+
+const mustPass: [string, string][] = [
+  ["src/server/repos/json/zz-probe.ts", 'import fs from "fs";\nexport const x = fs;\n'],
+  ["src/server/repos/json/zz-probe.ts", 'import { listIntakes } from "./store";\nexport const x = listIntakes;\n'],
+  ["src/server/config/env.ts", "export const x = process.env.X;\n"],
+  ["src/server/http.ts", 'import { NextResponse } from "next/server";\nexport const x = NextResponse;\n'],
+  ["src/server/demo-session.ts", 'import { cookies } from "next/headers";\nexport const x = cookies;\n'],
+  [
+    "src/server/container.ts",
+    'import { jsonRepos } from "@/server/repos/json";\nimport { liveAi } from "@/server/ai/provider";\nexport const x = [jsonRepos, liveAi];\n',
+  ],
+  [
+    "src/app/api/v1/zz/route.ts",
+    'import { intakeService } from "@/server/container";\nimport { handle } from "@/server/http";\nimport { toIntakeDTO } from "@/server/dto";\nimport { BODY_LIMITS } from "@/shared/schemas";\nexport const x = [intakeService, handle, toIntakeDTO, BODY_LIMITS];\n',
+  ],
+  [
+    "src/app/(default)/zz-probe.tsx",
+    'import { apiPaths } from "@/shared/api/paths";\nimport { UI } from "@/lib/i18n";\nimport { NextResponse } from "next/server";\nexport const x = [apiPaths, UI, NextResponse];\n',
+  ],
+  ["src/lib/seo/site.ts", "export const x = process.env.NEXT_PUBLIC_SITE_URL;\n"],
+  [
+    "src/lib/seo/metadata.ts",
+    "export const x = [\n  process.env.VERCEL_ENV,\n  process.env.VERCEL_PROJECT_PRODUCTION_URL,\n  process.env.GOOGLE_SITE_VERIFICATION,\n  process.env.BING_SITE_VERIFICATION,\n];\n",
+  ],
+  ["src/server/services/zz-probe.ts", 'export const f = () => import("../repos/types");\n'],
+  ["src/app/api/v1/zz/route.ts", 'export const f = () => import("@/server/container");\n'],
+  ["src/server/config/env.ts", 'import { env } from "node:process";\nexport const x = env.X;\n'],
+  ["src/server/repos/json/zz-probe.ts", 'export const f = () => import("node:fs/promises");\n'],
+  ["src/server/services/zz-probe.ts", 'import type { IntakeRecord } from "../../lib/types";\nexport type X = IntakeRecord;\n'],
+  ["src/instrumentation.ts", 'import { logEvent } from "./server/log";\nexport const x = logEvent;\n'],
+  [
+    "src/server/services/zz-probe.ts",
+    'import type { Repos } from "@/server/repos/types";\nimport type { IntakeRecord } from "@/lib/types";\nexport type X = [Repos, IntakeRecord];\n',
+  ],
+];
+
+describe("lint boundaries", () => {
+  test.each(mustFail)("fails: %s\n%s", async (filePath, code) => {
+    expect(await boundaryErrors(filePath, code)).not.toEqual([]);
+  });
+
+  test.each(mustPass)("passes: %s\n%s", async (filePath, code) => {
+    expect(await boundaryErrors(filePath, code)).toEqual([]);
+  });
+});

@@ -25,7 +25,7 @@ src/
 │   ├── intake/[slug]/page.tsx        # White-labeled 4-step Pet Parent Intake + E-Sign
 │   ├── dashboard/page.tsx            # Private Groomer Prep Desk + Salon Policy Settings
 │   ├── waiver-generator/page.tsx     # Free 4-Language Waiver Generator (SEO Lead Magnet)
-│   └── api/
+│   └── api/v1/                       # Canonical API (/api/* are deprecated rewrites in next.config.ts)
 │       ├── analyze-coat/route.ts     # Coat & matting assessment (LLM or heuristic demo)
 │       ├── detect-breed/route.ts     # Server Multimodal LLM breed detection (optional)
 │       ├── verify-vaccine/route.ts   # Vet vaccine receipt OCR (LLM or demo)
@@ -36,14 +36,25 @@ src/
 │   ├── LocaleProvider.tsx            # EN / ZH / JA / KO context (React 19 useSyncExternalStore)
 │   ├── Navbar.tsx                    # Audience-aware header (B2B nav vs White-label salon header)
 │   └── SignaturePad.tsx              # Dual-mode Draw + Type-to-Sign canvas component
-└── lib/
-    ├── ai-provider.ts                # Provider-agnostic Gemini / OpenAI / Anthropic / Demo engine
-    ├── breeds.ts                     # 25 localized breeds + ImageNet-to-Breed composite mapper
-    ├── i18n.ts                       # Full 4-language UI dictionary
-    ├── store.ts                      # Current JSON /tmp + in-memory demo persistence (REPLACE NEXT)
-    ├── types.ts                      # Core TypeScript domain models
-    ├── vision-breed-detector.ts      # Browser WebGL COCO-SSD + MobileNetV2 breed detector
-    └── waiver-template.ts            # Shared 4-language dynamic legal agreement builder
+├── lib/
+│   ├── breeds.ts                     # 25 localized breeds + ImageNet-to-Breed composite mapper
+│   ├── i18n.ts                       # Full 4-language UI dictionary
+│   ├── types.ts                      # Core TypeScript domain models
+│   ├── vision-breed-detector.ts      # Browser WebGL COCO-SSD + MobileNetV2 breed detector
+│   └── waiver-template.ts            # Shared 4-language dynamic legal agreement builder
+├── server/                           # Server only (lint-enforced layers, see README "Development")
+│   ├── container.ts                  # Composition root: picks repo + AI implementations
+│   ├── services/                     # Business rules (intakes, salon, AI checks)
+│   ├── repos/types.ts                # Async, scoped repo interfaces
+│   ├── repos/json/store.ts           # Current JSON /tmp demo persistence, sandboxed per visitor (REPLACE NEXT)
+│   ├── repos/memory.ts               # In-memory repos for tests
+│   ├── ai/provider.ts                # Provider-agnostic Gemini / OpenAI / Anthropic / Demo engine
+│   ├── config/env.ts                 # The only reader of server env vars
+│   └── http.ts, demo-session.ts, log.ts, errors.ts, dto.ts
+└── shared/
+    ├── schemas/                      # zod request schemas (both sides)
+    └── api/                          # /api/v1 paths and response DTO types
+tests/                                # Vitest: unit, services, repo contract, route handlers, lint boundaries
 ```
 
 ---
@@ -62,8 +73,8 @@ src/
 
 ## 3. Prioritized Backlog: Everything Left to Build for Production SaaS
 
-### Priority 1 — Multi-Tenant Database & File Storage (Replace `src/lib/store.ts`)
-Right now, `src/lib/store.ts` writes to `/tmp/coatshield-store-v2.json` + in-memory cache (which resets on serverless cold starts and shares one demo salon).
+### Priority 1 — Multi-Tenant Database & File Storage (Replace `src/server/repos/json/store.ts`)
+Right now, `src/server/repos/json/store.ts` writes to `/tmp/coatshield-store-v2.json` + in-memory cache (which resets on serverless cold starts and shares one demo salon).
 
 > **Update (Phase 0, 2026-12-01):** the store is now sandboxed per visitor (`coatshield-store-v3.json`, `cs_demo_sid` cookie, read-only seed cards) and every API route is validated and size-capped. See [`docs/plans/2026-12-01-phase-0-demo-lockdown.md`](./plans/2026-12-01-phase-0-demo-lockdown.md). Durable storage is still this priority.
 
@@ -157,8 +168,8 @@ create policy "Salon owner manage intakes" on public.intakes
 
 ### Priority 3 — Live Vision AI Keys, Rate Limiting & Notifications
 1. **Enable Real Multimodal LLM in Production (`Vercel → Settings → Environment Variables`):**
-   - Set `AI_PROVIDER=gemini` + `GEMINI_API_KEY=...` (or `openai` / `anthropic` — already implemented in `src/lib/ai-provider.ts`!).
-   - Verify real OCR on uploaded Canadian/US vet vaccine invoices (`/api/verify-vaccine`) and real 4-language cut-note translation (`translateCustomNotes` in `src/lib/ai-provider.ts`).
+   - Set `AI_PROVIDER=gemini` + `GEMINI_API_KEY=...` (or `openai` / `anthropic` — already implemented in `src/server/ai/provider.ts`!).
+   - Verify real OCR on uploaded Canadian/US vet vaccine invoices (`/api/verify-vaccine`) and real 4-language cut-note translation (`translateCustomNotes` in `src/server/ai/provider.ts`).
 2. **API Abuse & Cost Protection:**
    - Add IP rate-limiting (e.g., `@upstash/ratelimit` — 10 vision calls per IP per hour on `/api/analyze-coat`, `/api/detect-breed`, and `/api/verify-vaccine`) and payload size limits (`<= 2MB`).
 3. **Transactional Email / SMS Receipts (Resend + Twilio):**

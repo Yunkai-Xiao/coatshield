@@ -1,23 +1,11 @@
+import "server-only";
 import { NextResponse } from "next/server";
 import type { z } from "zod";
+import { HttpError } from "./errors";
+import { errorFields, logEvent } from "./log";
 
-export interface IssueSummary {
-  path: string;
-  message: string;
-}
-
-/** An error that maps directly to an HTTP response. */
-export class HttpError extends Error {
-  constructor(
-    public status: number,
-    public code: string,
-    message: string,
-    public issues?: IssueSummary[]
-  ) {
-    super(message);
-    this.name = "HttpError";
-  }
-}
+// Re-exported so existing imports from "@/server/http" keep working.
+export { HttpError, notFound, type IssueSummary } from "./errors";
 
 /**
  * Reads a JSON request body, refusing anything that is not `application/json`
@@ -88,14 +76,26 @@ export function jsonNoStore(data: unknown, init?: { status?: number }) {
   });
 }
 
-/** Converts any thrown value into a JSON error response. Never logs request bodies. */
-export function errorResponse(err: unknown, label: string) {
+/**
+ * Converts any thrown value into a JSON error response. 4xx responses are not logged; a 500 is
+ * logged with the route and the error's class name only (never its message or the request).
+ */
+export function errorResponse(err: unknown, route: string) {
   if (err instanceof HttpError) {
     return jsonNoStore(
       { error: err.message, code: err.code, ...(err.issues ? { issues: err.issues } : {}) },
       { status: err.status }
     );
   }
-  console.error(label, err instanceof Error ? err.message : "unknown error");
+  logEvent("error", "api.error", { route, status: 500, code: "server_error", ...errorFields(err) });
   return jsonNoStore({ error: "Server error", code: "server_error" }, { status: 500 });
+}
+
+/** Runs a route handler body, turning anything it throws into a JSON error response. */
+export async function handle(route: string, fn: () => Promise<Response>): Promise<Response> {
+  try {
+    return await fn();
+  } catch (err) {
+    return errorResponse(err, route);
+  }
 }

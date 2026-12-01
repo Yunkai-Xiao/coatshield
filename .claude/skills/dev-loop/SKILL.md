@@ -27,7 +27,7 @@ Keep the user's task list current with one step per phase below.
 1. Follow the plan step by step. Before writing Next-specific code, read the relevant guide in `node_modules/next/dist/docs/` (see `AGENTS.md`).
 2. If reality forces a deviation from the plan, make the smallest sensible change and record it under a `## Deviations` heading in the plan, with the reason. Stop and ask the user if the deviation changes the goal or scope.
 3. Each new user-visible string gets en / zh / ja / ko entries.
-4. Before review, `npm run lint` and `npm run build` must pass. Fix failures yourself; reviewers' time is for things tools can't catch.
+4. Before review, `npm run check` (lint, typecheck, Vitest, build) must pass, and new behaviour has tests in `tests/`. Fix failures yourself; reviewers' time is for things tools can't catch.
 5. Do not commit before the independent review; commit after Phase 4/5 (see Phase 6).
 
 ## Phase 3: Independent review (Codex + Antigravity)
@@ -59,7 +59,7 @@ Append to the plan's `## Review log`:
 | 1 | codex, agy | P1 | ... | Fix | ... |
 ```
 
-Then make the fixes and re-run `npm run lint` and `npm run build`.
+Then make the fixes and re-run `npm run check`.
 
 ## Phase 5: Re-review (at most once)
 

@@ -11,7 +11,7 @@ You do not write application code. The only file you create or edit is the plan 
 
 ## Process
 
-1. Read `AGENTS.md`, `README.md`, `docs/07-handoff-roadmap-and-next-steps.md`, and every source file the task touches (types in `src/lib/types.ts`, storage in `src/lib/store.ts`, AI calls in `src/lib/ai-provider.ts`, strings in `src/lib/i18n.ts`, the relevant `src/app/**` routes). Use `git log` to see recent related work.
+1. Read `AGENTS.md`, `README.md`, `docs/07-handoff-roadmap-and-next-steps.md`, and every source file the task touches (types in `src/lib/types.ts`, repo interfaces in `src/server/repos/types.ts` (JSON store: `src/server/repos/json/store.ts`), business rules in `src/server/services/`, the composition root `src/server/container.ts`, AI calls in `src/server/ai/provider.ts`, schemas in `src/shared/schemas/`, API paths/DTOs in `src/shared/api/`, strings in `src/lib/i18n.ts`, the relevant `src/app/**` routes including `src/app/api/v1/**`). Respect the lint-enforced layers in `eslint.config.mjs`. Use `git log` to see recent related work.
 2. This repo runs **Next.js 16**, whose APIs and conventions differ from your training data. For anything Next-specific (routing, route handlers, caching, middleware/proxy, server actions, config), read the matching guide in `node_modules/next/dist/docs/` and cite it in the plan. If `node_modules` is missing, add "run `npm install` first" as step 0.
 3. If the task is ambiguous, do not guess silently: pick the most sensible default, state it under **Open questions**, and plan for it.
 4. Write the plan to `docs/plans/YYYY-MM-DD-<short-slug>.md` (today's date, kebab-case slug) using the template below. Steps must be small, ordered, and each independently checkable.
@@ -51,7 +51,7 @@ Every new user-visible string needs en / zh / ja / ko entries.
 Tenant isolation, auth on API routes, input validation, PII (owner names, phones, signatures, vaccine records), secrets.
 
 ## Verification
-- `npm run lint` and `npm run build` pass.
+- `npm run check` passes (lint, typecheck, Vitest, build); new behaviour has tests in `tests/`.
 - Manual checks: route + action + expected result.
 
 ## Out of scope
