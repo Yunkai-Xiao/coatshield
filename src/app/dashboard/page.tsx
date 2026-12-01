@@ -36,17 +36,18 @@ function DashboardContent() {
   const [filter, setFilter] = useState<"all" | "high_mat" | "quiet" | "pending">("all");
   const [intakes, setIntakes] = useState<IntakeRecord[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(initialSelected);
-  const [cardLang, setCardLang] = useState<Locale>(locale);
+  const [cardLangState, setCardLangState] = useState<{ base: Locale; lang: Locale }>({
+    base: locale,
+    lang: locale,
+  });
+  const cardLang = cardLangState.base === locale ? cardLangState.lang : locale;
+  const setCardLang = (next: Locale) => setCardLangState({ base: locale, lang: next });
   const [salon, setSalon] = useState<SalonConfig | null>(null);
   const [activeProvider, setActiveProvider] = useState<AIProviderMode>("demo");
   const [qrDataUrl, setQrDataUrl] = useState<string>("");
   const [copied, setCopied] = useState(false);
   const [savingSalon, setSavingSalon] = useState(false);
   const [savedToast, setSavedToast] = useState(false);
-
-  useEffect(() => {
-    setCardLang(locale);
-  }, [locale]);
 
   useEffect(() => {
     Promise.all([

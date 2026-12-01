@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, { createContext, useContext, useSyncExternalStore } from "react";
 import { Locale } from "@/lib/types";
 import { UI, UIStrings } from "@/lib/i18n";
 
@@ -16,19 +16,46 @@ const LocaleContext = createContext<LocaleContextValue>({
   t: UI.en,
 });
 
-export function LocaleProvider({ children }: { children: React.ReactNode }) {
-  const [locale, setLocaleState] = useState<Locale>("en");
+const STORAGE_KEY = "coatshield-locale";
+const listeners = new Set<() => void>();
 
-  useEffect(() => {
-    const saved = window.localStorage.getItem("coatshield-locale");
-    if (saved === "en" || saved === "zh" || saved === "ja" || saved === "ko") {
-      setLocaleState(saved);
-    }
-  }, []);
+function subscribeLocale(cb: () => void) {
+  listeners.add(cb);
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === STORAGE_KEY) cb();
+  };
+  window.addEventListener("storage", onStorage);
+  return () => {
+    listeners.delete(cb);
+    window.removeEventListener("storage", onStorage);
+  };
+}
+
+function getLocaleSnapshot(): Locale {
+  if (typeof window === "undefined") return "en";
+  const saved = window.localStorage.getItem(STORAGE_KEY);
+  if (saved === "en" || saved === "zh" || saved === "ja" || saved === "ko") {
+    return saved;
+  }
+  return "en";
+}
+
+function getServerLocaleSnapshot(): Locale {
+  return "en";
+}
+
+export function LocaleProvider({ children }: { children: React.ReactNode }) {
+  const locale = useSyncExternalStore(
+    subscribeLocale,
+    getLocaleSnapshot,
+    getServerLocaleSnapshot
+  );
 
   const setLocale = (next: Locale) => {
-    setLocaleState(next);
-    window.localStorage.setItem("coatshield-locale", next);
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem(STORAGE_KEY, next);
+    }
+    listeners.forEach((cb) => cb());
   };
 
   return (
