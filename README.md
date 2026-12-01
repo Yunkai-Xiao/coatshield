@@ -27,6 +27,7 @@ All market research, bilingual glossary notes, competitor analyses, product eval
 * **[`docs/04-software-adoption-vancouver-vs-north-america.md`](./docs/04-software-adoption-vancouver-vs-north-america.md)** — Software Penetration & MoeGo Pain Points: Vancouver vs. US & Canada
 * **[`docs/05-product-strategy-and-starter-evaluation.md`](./docs/05-product-strategy-and-starter-evaluation.md)** — Zero-Cold-Call Starter Wedges & Option 1 vs. Option 3 Platform Comparison
 * **[`docs/06-product-architecture-integration-and-deployment.md`](./docs/06-product-architecture-integration-and-deployment.md)** — MoeGo/Square Plugin Roadmap, Audience Separation UX, Vision AI Unit Economics & Vercel Deployment Guide
+* **[`docs/07-handoff-roadmap-and-next-steps.md`](./docs/07-handoff-roadmap-and-next-steps.md)** — **START HERE FOR HANDOFF:** What's built vs. remaining backlog, ready-to-run Supabase multi-tenant SQL + RLS schema, Salon Auth plan, SEO/AEO checklist & deployment gotchas
 
 ---
 

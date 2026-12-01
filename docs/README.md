@@ -33,3 +33,6 @@ This `docs/` directory archives the complete market research, bilingual industry
    - **Photo-First AI Breed Auto-Detection + Structured Selector** design.
    - **Strict Audience Separation**: White-labeled, warm zero-shame Pet Parent intake vs. blunt operational triage in the Private Groomer Prep Desk.
    - Vision AI unit economics (~$0.40–$3.50 per 1,000 intakes) and **Vercel + Git SHA-256 deployment guide**.
+
+7. **[07 — Engineering & Product Handoff: Remaining Work & Next Steps](./07-handoff-roadmap-and-next-steps.md)**
+   - **Start here if taking over the codebase:** Complete codebase directory map, Git SHA-256 deployment note, ready-to-run **Supabase Postgres multi-tenant SQL schema + RLS policies**, Salon Auth vs. `/demo` vs. passwordless Pet Parent architecture, live Vision AI & rate-limiting checklist, and the **SEO + AEO** growth backlog.
