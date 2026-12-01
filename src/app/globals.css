@@ -391,6 +391,7 @@ img {
 
 .hero-visual-frame img {
   width: 100%;
+  height: auto; /* width/height attributes reserve space; CSS keeps the 4:3 crop */
   aspect-ratio: 4 / 3;
   object-fit: cover;
 }
@@ -416,6 +417,12 @@ img {
   grid-template-columns: repeat(3, 1fr);
   gap: 24px;
   margin-top: 36px;
+}
+
+.two-col-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 24px;
 }
 
 .step-card {
@@ -454,6 +461,7 @@ img {
 
 .scenario-card-img {
   width: 100%;
+  height: auto;
   aspect-ratio: 4 / 3;
   object-fit: cover;
 }
@@ -805,6 +813,9 @@ img {
 
 /* Responsive */
 @media (max-width: 960px) {
+  .two-col-grid {
+    grid-template-columns: 1fr;
+  }
   .hero-grid,
   .steps-grid,
   .scenario-grid,
@@ -855,4 +866,24 @@ img {
     border: none;
     padding: 0;
   }
+}
+
+/* Phase 0: public-demo banner and inline request errors */
+.demo-banner {
+  background: var(--amber-soft);
+  border: 1px solid var(--border-hairline);
+  border-radius: 12px;
+  padding: 10px 12px;
+  margin-bottom: 16px;
+  font-size: 0.86rem;
+  color: var(--amber);
+}
+
+.inline-alert {
+  background: var(--rust-soft);
+  color: var(--rust);
+  border-radius: 12px;
+  padding: 10px 12px;
+  margin-bottom: 16px;
+  font-size: 0.88rem;
 }

@@ -6,6 +6,9 @@ import {
   MattingRisk,
   VaccineRecord,
 } from "./types";
+import { CoatAssessmentCoreSchema, VaccineModelOutputSchema } from "@/shared/schemas/ai";
+import { LocalizedTextSchema } from "@/shared/schemas/common";
+import { normalizeVaccine } from "@/shared/schemas/intake";
 
 export function getActiveProvider(): AIProviderMode {
   const configured = (process.env.AI_PROVIDER || "demo").toLowerCase();
@@ -191,8 +194,10 @@ Return ONLY strict JSON matching:
     prompt,
     input.imageDataUrl
   );
-  if (llmRes.data && llmRes.data.mattingRisk && llmRes.data.summary?.en) {
-    return { ...llmRes.data, providerUsed: llmRes.provider };
+  // Model output is untrusted: use it only if it matches the schema, else fall back to the heuristic.
+  const parsedAssessment = CoatAssessmentCoreSchema.safeParse(llmRes.data);
+  if (parsedAssessment.success) {
+    return { ...parsedAssessment.data, providerUsed: llmRes.provider };
   }
 
   // Deterministic, realistic boutique Vancouver heuristic Demo Mode
@@ -322,9 +327,25 @@ Return ONLY strict JSON matching:
   };
 }
 
+/** The labelled sample record ("Use sample receipt", and every check in demo mode). */
+const SAMPLE_VACCINE_RECORD: VaccineRecord = {
+  status: "verified",
+  clinicName: "Vancouver Westside Veterinary Clinic · BC",
+  rabiesExpiry: "2028-06-15",
+  dhppExpiry: "2027-06-15",
+  bordetellaExpiry: "2027-03-22",
+  confidence: 0.97,
+  providerUsed: "demo",
+};
+
 export async function verifyVaccineReceipt(
   imageDataUrl?: string
 ): Promise<VaccineRecord> {
+  // No document means the sample was requested: never ask a live model to "read" nothing.
+  if (!imageDataUrl || getActiveProvider() === "demo") {
+    return { ...SAMPLE_VACCINE_RECORD };
+  }
+
   const prompt = `You are a veterinary vaccination certificate OCR engine for a Canadian/US pet grooming salon.
 Extract the clinic name and expiry dates (YYYY-MM-DD) for Rabies, DHPP/DA2PP, and Bordetella from the uploaded document.
 Return ONLY strict JSON:
@@ -341,19 +362,15 @@ Return ONLY strict JSON:
     prompt,
     imageDataUrl
   );
-  if (llmRes.data && llmRes.data.rabiesExpiry) {
-    return { ...llmRes.data, providerUsed: llmRes.provider };
+  // Model output is untrusted: validate it, then derive the status from the dates.
+  const parsedVaccine = VaccineModelOutputSchema.safeParse(llmRes.data);
+  if (parsedVaccine.success) {
+    return normalizeVaccine(parsedVaccine.data, llmRes.provider, new Date());
   }
 
-  return {
-    status: "verified",
-    clinicName: "Vancouver Westside Veterinary Clinic · BC",
-    rabiesExpiry: "2028-06-15",
-    dhppExpiry: "2027-06-15",
-    bordetellaExpiry: "2027-03-22",
-    confidence: 0.97,
-    providerUsed: "demo",
-  };
+  // A live provider that could not read the document must not produce a sample record that
+  // could later pass for a real one: report it as missing instead.
+  return normalizeVaccine(undefined, getActiveProvider(), new Date());
 }
 
 export async function translateCustomNotes(
@@ -375,8 +392,10 @@ Source note (${sourceLocale}): "${clean}"
 Return ONLY strict JSON: { "en": "...", "zh": "...", "ja": "...", "ko": "..." }`;
 
   const llmRes = await callVisionLLM<LocalizedText>(prompt);
-  if (llmRes.data && llmRes.data.en && llmRes.data.zh && llmRes.data.ja && llmRes.data.ko) {
-    return llmRes.data;
+  // Untrusted model output: four non-empty strings, or the fallback below.
+  const parsedNotes = LocalizedTextSchema.safeParse(llmRes.data);
+  if (parsedNotes.success) {
+    return parsedNotes.data;
   }
 
   // Clean demo fallback preserving original text clearly across locales

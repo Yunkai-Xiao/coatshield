@@ -103,7 +103,7 @@ export function generateSalonWaiverDocument(params: WaiverDocumentParams): strin
         : ""
     }${
       doubleCoat
-        ? `\n\n4. 双层毛犬种护理提醒（如尖嘴犬/银狐、博美、柴犬、萨摩耶、金毛、柯基等）\n• 双层毛犬种不建议贴皮剃光，以免损伤底毛毛囊生长周期导致毛质改变或斑秃；本店默认推荐去底毛洗护与轮廓修整。若宠主坚持要求剃短，需自行承担毛发变化风险。`
+        ? `\n\n4. 双层毛犬种护理提醒（如尖嘴犬/银狐、博美、萨摩耶、柴犬、哈士奇、金毛、柯基等）\n• 双层毛犬种不建议贴皮剃光，以免损伤底毛毛囊生长周期导致毛质改变或斑秃；本店默认推荐去底毛洗护与轮廓修整。若宠主坚持要求剃短，需自行承担毛发变化风险。`
         : ""
     }${footer}`;
   }
@@ -116,8 +116,9 @@ export function generateSalonWaiverDocument(params: WaiverDocumentParams): strin
 ${name}をご利用いただきありがとうございます。大切なご家族の安全とストレス軽減のため、以下の規約をご確認ください。
 
 1. 毛玉ケア・負担軽減のための短め仕上げについて
-• 軽度の絡まりは優しくほぐします（追加ブラッシング料金：15分あたり $${dematFee}）。
-• 皮膚に密着したフェルト状の毛玉は強い痛みを伴うため、「見た目より快適さ・安全最優先」の方針に基づき、負担の少ない短め仕上げをご提案・実施いたします。${
+• 軽度の絡まりは、痛みなく快適にほぐせる場合に限り、15分あたり $${dematFee} の追加ブラッシング料金で対応いたします。
+• 皮膚に密着したフェルト状の毛玉は強い痛みを伴い、無理にほぐすことはできません。「見た目より快適さ・安全最優先」の方針に基づき、負担の少ない短め仕上げを実施いたします。
+• 毛玉を取り除いた後、隠れていた皮膚の赤みや炎症が見つかる場合があります。その後の獣医ケアは飼い主さまのご負担となります。${
       threeStrike
         ? `\n• 重度毛玉の繰り返し（3回規定）：重度の丸刈りが必要な状態で3回連続ご来店された場合、次回以降のご予約をお断りする場合がございます。`
         : ""
@@ -125,17 +126,17 @@ ${name}をご利用いただきありがとうございます。大切なご家�
 
 2. キャンセル・遅刻規定
 • 日時変更・キャンセルは ${cancelHours}時間前までにご連絡ください。
-• ${cancelHours}時間以内の直前キャンセル、無断キャンセル、15分以上の遅刻は「${noShowFee}」を申し受けます。${
+• ${cancelHours}時間以内の直前キャンセル、無断キャンセル、または15分以上の遅刻で施術をお受けできない場合は「${noShowFee}」を申し受けます。${
       latePickup
         ? `\n• お迎えについて：仕上がり連絡から2時間以上経過時は一時預かり料 $15（閉店後は30分ごとに $25）が発生します。`
         : ""
     }${
       seniorClause
-        ? `\n\n3. シニア犬・体調配慮条項（9歳以上）\n• 9歳以上のシニア犬は仕上がりよりも体調と安全を最優先し、無理のない範囲で休憩を挟みながら施術いたします。`
+        ? `\n\n3. シニア犬・体調配慮条項（9歳以上）\n• 9歳以上のシニア犬は仕上がりよりも体調と安全を最優先いたします。立っているのがつらそうな様子や強いストレスが見られた場合は、ただちに施術を中断し、飼い主さまにご連絡いたします。`
         : ""
     }${
       doubleCoat
-        ? `\n\n4. ダブルコート犬種のご案内（日本スピッツ・ポメラニアン・柴犬・サモエド等）\n• ダブルコート犬種の極端な短刈りは毛質変化や脱毛リスクがあるため推奨しておりません。ご希望の場合はリスクをご了承のうえご依頼ください。`
+        ? `\n\n4. ダブルコート犬種のご案内（日本スピッツ・ポメラニアン・サモエド・柴犬・ハスキー・ゴールデンレトリバー・コーギー）\n• ダブルコート犬種を極端に短く刈ると、毛質が永久に変わったり、まだらに生え揃わない（クリッピング後脱毛症）ことがあります。当店ではアンダーコートケアと輪郭を整えるトリミングをおすすめしております。短い丸刈りをご希望の場合、被毛の生え方の変化は飼い主さまのご責任となります。`
         : ""
     }${footer}`;
   }
@@ -148,8 +149,9 @@ ${name}をご利用いただきありがとうございます。大切なご家�
 ${name}을(를) 찾아주셔서 감사합니다. 아이의 안전하고 편안한 미용을 위해 아래 규정을 확인해 주세요.
 
 1. 털 엉킴(매팅) 및 안전 우선 케어 규정
-• 가벼운 엉킴 풀기는 15분당 $${dematFee}의 추가 케어 비용이 발생합니다.
-• 피부에 밀착된 심한 엉킴은 무리한 빗질 시 통증과 피부 자극을 유발하므로, 아이의 편안함과 안전을 최우선으로 하여 짧은 클리핑으로 진행될 수 있습니다.${
+• 가벼운 엉킴 풀기는 아이가 아프지 않고 편안하게 진행할 수 있는 경우에만 15분당 $${dematFee}의 추가 비용으로 진행합니다.
+• 피부에 밀착된 심한 엉킴은 통증 없이 풀 수 없으므로, 아이의 편안함과 안전을 최우선으로 하여 짧은 클리핑으로 진행합니다.
+• 엉킴을 제거한 후 가려져 있던 피부 발적이나 자극이 드러날 수 있으며, 이후 동물병원 진료 등 사후 관리는 보호자 책임입니다.${
       threeStrike
         ? `\n• 반복적인 심한 엉킴 제한(3회 원칙): 전체 클리핑이 필요한 심한 엉킴 상태로 3회 연속 방문 시 향후 예약이 제한될 수 있습니다.`
         : ""
@@ -157,17 +159,17 @@ ${name}을(를) 찾아주셔서 감사합니다. 아이의 안전하고 편안�
 
 2. 예약 변경·취소 및 노쇼 규정
 • 예약 변경 및 취소는 최소 ${cancelHours}시간 전까지 연락해 주세요.
-• ${cancelHours}시간 이내 취소, 노쇼 또는 15분 이상 지각 시 매장 규정(${noShowFee})에 따른 위약금이 발생합니다.${
+• ${cancelHours}시간 이내 취소, 노쇼 또는 15분 이상 지각으로 미용 진행이 불가한 경우 매장 규정(${noShowFee})에 따른 위약금이 발생합니다.${
       latePickup
         ? `\n• 픽업 안내: 완료 연락 후 2시간 초과 시 돌봄 비용 $15, 마감 이후 30분당 $25가 추가됩니다.`
         : ""
     }${
       seniorClause
-        ? `\n\n3. 노령견 안심 케어 조항 (9세 이상)\n• 노령견은 미용 완성도보다 컨디션과 안전이 최우선이며, 스트레스 징후 시 즉시 휴식 또는 중단 후 보호자께 안내드립니다.`
+        ? `\n\n3. 노령견 안심 케어 조항 (9세 이상)\n• 노령견은 미용 완성도보다 컨디션과 안전이 최우선입니다. 서 있기 힘들어하거나 스트레스 징후가 보이면 즉시 미용을 멈추고 보호자께 연락드립니다.`
         : ""
     }${
       doubleCoat
-        ? `\n\n4. 이중모 견종 클리핑 안내 (스피츠, 포메라니안, 시바, 사모예드, 골든리트리버 등)\n• 이중모 견종의 짧은 클리핑은 모질 손상이나 탈모 위험이 있어 가위컷/언더코트 케어를 권장하며, 짧은 클리핑 요청 시 모질 변화 가능성에 동의한 것으로 간주됩니다.`
+        ? `\n\n4. 이중모 견종 클리핑 안내 (스피츠, 포메라니안, 사모예드, 시바, 허스키, 골든리트리버, 코기)\n• 이중모 견종을 매우 짧게 클리핑하면 모질이 영구적으로 바뀌거나 털이 고르지 않게 자랄 수 있습니다(클리핑 후 탈모). 언더코트 케어와 라인 정리 미용을 권장하며, 짧은 클리핑을 요청하시는 경우 이후 모질 변화는 보호자 책임입니다.`
         : ""
     }${footer}`;
   }
@@ -184,7 +186,7 @@ Thank you for trusting ${name} with your companion. Please review our salon care
 • Tight, skin-level mats pull on delicate skin and cannot be humanely brushed out. Following humanity-over-vanity standards, severely tangled areas require a safe, comfortable shorter clip-down rather than prolonged dematting.
 • Because tight mats restrict airflow and pull skin close to blades, temporary redness or preexisting irritation may be uncovered once mats are removed; veterinary aftercare remains the pet parent's responsibility.${
     threeStrike
-      ? `\n• 3-Strike Repeat Severe Matting Rule: For your pet's welfare, pets arriving severely matted requiring a full shave-down three consecutive visits cannot be booked for future appointments.`
+      ? `\n• 3-Strike Repeat Severe Matting Rule: For your pet's welfare, pets arriving severely matted requiring a full shave-down three consecutive visits may be declined for future appointments.`
       : ""
   }
 

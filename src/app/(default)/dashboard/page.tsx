@@ -18,6 +18,7 @@ import {
   Sliders,
 } from "lucide-react";
 import { useLocale } from "@/components/LocaleProvider";
+import { DemoBanner } from "@/components/DemoBanner";
 import { LOCALE_FULL_NAMES, LOCALE_LABELS, STYLE_PRESET_LABELS } from "@/lib/i18n";
 import { generateSalonWaiverDocument } from "@/lib/waiver-template";
 import {
@@ -46,12 +47,15 @@ function DashboardContent() {
   const cardLang = cardLangState.base === locale ? cardLangState.lang : locale;
   const setCardLang = (next: Locale) => setCardLangState({ base: locale, lang: next });
   const [salon, setSalon] = useState<SalonConfig | null>(null);
+  // Settings form edits a draft; `salon` stays the server-confirmed policy used everywhere else.
+  const [salonDraft, setSalonDraft] = useState<SalonConfig | null>(null);
   const [activeProvider, setActiveProvider] = useState<AIProviderMode>("demo");
   const [qrDataUrl, setQrDataUrl] = useState<string>("");
   const [copied, setCopied] = useState(false);
   const [savingSalon, setSavingSalon] = useState(false);
   const [savedToast, setSavedToast] = useState(false);
   const [showSignedWaiverDoc, setShowSignedWaiverDoc] = useState(false);
+  const [requestFailed, setRequestFailed] = useState(false);
 
   useEffect(() => {
     Promise.all([
@@ -70,6 +74,7 @@ function DashboardContent() {
         }
         if (salonData.salon) {
           setSalon(salonData.salon);
+          setSalonDraft(salonData.salon);
         }
         if (salonData.activeProvider) {
           setActiveProvider(salonData.activeProvider);
@@ -116,32 +121,54 @@ function DashboardContent() {
   );
 
   const updateStatus = async (id: string, status: IntakeStatus) => {
-    const res = await fetch(`/api/intakes/${id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status }),
-    });
-    const data = await res.json();
-    if (data.intake) {
-      setIntakes((prev) => prev.map((x) => (x.id === id ? data.intake : x)));
+    setRequestFailed(false);
+    try {
+      const res = await fetch(`/api/intakes/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setRequestFailed(true);
+      } else if (data.intake) {
+        setIntakes((prev) => prev.map((x) => (x.id === id ? data.intake : x)));
+      }
+    } catch {
+      setRequestFailed(true);
     }
   };
 
   const handleSaveSalon = async () => {
-    if (!salon) return;
+    if (!salonDraft) return;
     setSavingSalon(true);
+    setRequestFailed(false);
     try {
+      // Only the policy fields; the server ignores everything else on SalonConfig.
       const res = await fetch("/api/salon", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(salon),
+        body: JSON.stringify({
+          name: salonDraft.name,
+          city: salonDraft.city,
+          dematRatePer15Min: salonDraft.dematRatePer15Min,
+          cancellationHours: salonDraft.cancellationHours,
+          noShowFeePercent: salonDraft.noShowFeePercent,
+          seniorSurcharge: salonDraft.seniorSurcharge,
+          threeStrikeMattingRule: salonDraft.threeStrikeMattingRule,
+        }),
       });
       const data = await res.json();
-      if (data.salon) {
+      if (!res.ok) {
+        setRequestFailed(true);
+      } else if (data.salon) {
         setSalon(data.salon);
+        setSalonDraft(data.salon);
         setSavedToast(true);
         setTimeout(() => setSavedToast(false), 2200);
       }
+    } catch {
+      setRequestFailed(true);
     } finally {
       setSavingSalon(false);
     }
@@ -172,6 +199,12 @@ function DashboardContent() {
   return (
     <section className="dash-shell">
       <div className="container">
+        <DemoBanner />
+        {requestFailed && (
+          <p className="inline-alert" role="alert">
+            {t.demo.requestError}
+          </p>
+        )}
         <div
           style={{
             display: "flex",
@@ -560,7 +593,15 @@ function DashboardContent() {
                         </span>
                       ) : (
                         <div style={{ fontSize: "0.85rem", display: "flex", flexDirection: "column", gap: 4 }}>
-                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                          <div
+                            style={{
+                              display: "flex",
+                              justifyContent: "space-between",
+                              alignItems: "center",
+                              flexWrap: "wrap",
+                              gap: 8,
+                            }}
+                          >
                             <strong>{selectedCard.vaccine.clinicName}</strong>
                             <span
                               className={`badge ${
@@ -574,6 +615,9 @@ function DashboardContent() {
                                 ? "Expiring Soon"
                                 : "Verified"}
                             </span>
+                            {selectedCard.vaccine.providerUsed === "demo" && (
+                              <span className="badge badge-neutral">{t.demo.sampleBadge}</span>
+                            )}
                           </div>
                           <div>Rabies: {selectedCard.vaccine.rabiesExpiry}</div>
                           <div>DHPP: {selectedCard.vaccine.dhppExpiry}</div>
@@ -738,7 +782,7 @@ function DashboardContent() {
             </div>
           </>
         ) : (
-          salon && (
+          salonDraft && (
             <div className="detail-grid-2">
               <div className="surface-card" style={{ padding: 28 }}>
                 <h2 className="card-title" style={{ marginBottom: 16 }}>
@@ -749,16 +793,16 @@ function DashboardContent() {
                     <label>Salon Name</label>
                     <input
                       className="input"
-                      value={salon.name}
-                      onChange={(e) => setSalon({ ...salon, name: e.target.value })}
+                      value={salonDraft.name}
+                      onChange={(e) => setSalonDraft({ ...salonDraft, name: e.target.value })}
                     />
                   </div>
                   <div className="field">
                     <label>City / Neighbourhood</label>
                     <input
                       className="input"
-                      value={salon.city}
-                      onChange={(e) => setSalon({ ...salon, city: e.target.value })}
+                      value={salonDraft.city}
+                      onChange={(e) => setSalonDraft({ ...salonDraft, city: e.target.value })}
                     />
                   </div>
                   <div className="field-grid">
@@ -767,9 +811,9 @@ function DashboardContent() {
                       <input
                         type="number"
                         className="input"
-                        value={salon.dematRatePer15Min}
+                        value={salonDraft.dematRatePer15Min}
                         onChange={(e) =>
-                          setSalon({ ...salon, dematRatePer15Min: Number(e.target.value) })
+                          setSalonDraft({ ...salonDraft, dematRatePer15Min: Number(e.target.value) })
                         }
                       />
                     </div>
@@ -778,9 +822,9 @@ function DashboardContent() {
                       <input
                         type="number"
                         className="input"
-                        value={salon.cancellationHours}
+                        value={salonDraft.cancellationHours}
                         onChange={(e) =>
-                          setSalon({ ...salon, cancellationHours: Number(e.target.value) })
+                          setSalonDraft({ ...salonDraft, cancellationHours: Number(e.target.value) })
                         }
                       />
                     </div>
@@ -831,7 +875,7 @@ function DashboardContent() {
                       style={{ width: 170, height: 170, borderRadius: 10 }}
                     />
                     <span style={{ fontSize: "0.8rem", fontWeight: 600 }}>
-                      {salon.name} · Pre-Groom Check
+                      {(salon ?? salonDraft).name} · Pre-Groom Check
                     </span>
                   </div>
                 )}

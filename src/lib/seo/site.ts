@@ -1,0 +1,35 @@
+// Site-wide SEO constants. No "use client" and no Node-only imports: used by server
+// components, metadata routes and route handlers alike.
+
+export const SITE_NAME = "CoatShield";
+
+function resolveSiteUrl(): string {
+  const explicit = process.env.NEXT_PUBLIC_SITE_URL;
+  const vercel = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+  const url = explicit || (vercel ? `https://${vercel}` : "http://localhost:3000");
+  return url.replace(/\/+$/, "");
+}
+
+/** Absolute origin of the canonical site, without a trailing slash. */
+export const SITE_URL = resolveSiteUrl();
+
+/**
+ * True for production and for local builds; false for Vercel preview/development
+ * deployments, which must never be indexed.
+ */
+export const IS_INDEXABLE_DEPLOYMENT =
+  !process.env.VERCEL_ENV || process.env.VERCEL_ENV === "production";
+
+/** `"/"` → SITE_URL; any other path is appended as-is. */
+export function absoluteUrl(path: string): string {
+  return path === "/" ? SITE_URL : `${SITE_URL}${path}`;
+}
+
+/**
+ * The single source for platform names in marketing copy. CoatShield is used alongside
+ * these products as a separate link; there is no data sync or official integration.
+ */
+export const PLATFORMS = ["MoeGo", "Square Appointments", "Vagaro", "Gingr", "Setmore"] as const;
+
+/** Date the marketing copy last changed (ISO). Bump by hand when copy changes. */
+export const CONTENT_UPDATED = "2026-12-01";
