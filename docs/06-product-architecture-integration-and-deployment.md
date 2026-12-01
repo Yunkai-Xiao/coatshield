@@ -59,7 +59,7 @@ Showing a pet parent a bright red **`HIGH MATTING RISK`** badge or blunt staff t
 
 ## 4. Provider-Agnostic Vision AI & Unit Economics
 
-Implemented in `src/lib/ai-provider.ts` using native `fetch` (zero heavy SDK bloat):
+Implemented in `src/server/ai/provider.ts` using native `fetch` (zero heavy SDK bloat):
 * **`AI_PROVIDER=demo`** (Default): Instant deterministic coat & vaccine simulation—zero API cost, safe for public demos.
 * **`AI_PROVIDER=gemini`**: Uses `gemini-2.5-flash` multimodal vision.
 * **`AI_PROVIDER=openai`**: Uses `gpt-4o-mini` multimodal vision.
@@ -75,7 +75,7 @@ Implemented in `src/lib/ai-provider.ts` using native `fetch` (zero heavy SDK blo
 ## 5. Production Deployment & Git SHA-256 Engineering Note
 
 * **Live Production URL:** [https://coatshield.vercel.app](https://coatshield.vercel.app)
-* **Serverless Storage (`src/lib/store.ts`):**
+* **Serverless Storage (`src/server/repos/json/store.ts`):**
   - On Vercel's read-only `/var/task` Lambda filesystem, `store.ts` automatically writes to `/tmp/coatshield-store.json` with an in-memory fallback (`memoryFallback`) so demo submissions never throw `EROFS`.
   - **Next Step Before First Paying Salon:** Replace `store.ts` with **Supabase (Postgres + Storage)** free tier + Clerk/Supabase Auth so salon data persists permanently across serverless cold starts.
 * **Why GitHub Auto-Clone Initially Failed on Vercel (Important Repo Note):**

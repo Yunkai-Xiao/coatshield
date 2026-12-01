@@ -1,0 +1,48 @@
+import "server-only";
+
+// The only file in src/server that reads process.env (lint enforces this). Values are read at
+// call time, so tests and serverless instances see the current environment.
+
+export type AiKeyProvider = "gemini" | "openai" | "anthropic";
+
+const MODEL_DEFAULTS: Record<AiKeyProvider, string> = {
+  gemini: "gemini-2.5-flash",
+  openai: "gpt-4.1-mini",
+  anthropic: "claude-haiku-4-5",
+};
+
+export const serverEnv = {
+  /** The configured provider name, lower-cased ("demo" when unset). Not checked against keys. */
+  aiProvider(): string {
+    return (process.env.AI_PROVIDER || "demo").toLowerCase();
+  },
+  aiKey(provider: AiKeyProvider): string | undefined {
+    switch (provider) {
+      case "gemini":
+        return process.env.GEMINI_API_KEY;
+      case "openai":
+        return process.env.OPENAI_API_KEY;
+      case "anthropic":
+        return process.env.ANTHROPIC_API_KEY;
+    }
+  },
+  aiModel(provider: AiKeyProvider): string {
+    const override =
+      provider === "gemini"
+        ? process.env.GEMINI_MODEL
+        : provider === "openai"
+          ? process.env.OPENAI_MODEL
+          : process.env.ANTHROPIC_MODEL;
+    return override || MODEL_DEFAULTS[provider];
+  },
+  isVercel(): boolean {
+    return Boolean(process.env.VERCEL);
+  },
+  isServerless(): boolean {
+    return Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
+  },
+  /** Tests only: redirects the demo store. Must stay unset on Vercel. */
+  dataDirOverride(): string | undefined {
+    return process.env.COATSHIELD_DATA_DIR || undefined;
+  },
+};

@@ -1,0 +1,41 @@
+import { afterEach, describe, expect, test, vi } from "vitest";
+import { serverEnv } from "@/server/config/env";
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
+describe("serverEnv", () => {
+  test("aiProvider defaults to demo and is lower-cased", () => {
+    vi.stubEnv("AI_PROVIDER", "");
+    expect(serverEnv.aiProvider()).toBe("demo");
+    vi.stubEnv("AI_PROVIDER", "Gemini");
+    expect(serverEnv.aiProvider()).toBe("gemini");
+  });
+
+  test("isServerless follows VERCEL and AWS_LAMBDA_FUNCTION_NAME", () => {
+    expect(serverEnv.isServerless()).toBe(false);
+    vi.stubEnv("VERCEL", "1");
+    expect(serverEnv.isServerless()).toBe(true);
+    expect(serverEnv.isVercel()).toBe(true);
+    vi.unstubAllEnvs();
+    vi.stubEnv("AWS_LAMBDA_FUNCTION_NAME", "fn");
+    expect(serverEnv.isServerless()).toBe(true);
+    expect(serverEnv.isVercel()).toBe(false);
+  });
+
+  test("model defaults and overrides", () => {
+    for (const name of ["GEMINI_MODEL", "OPENAI_MODEL", "ANTHROPIC_MODEL"]) vi.stubEnv(name, undefined);
+    expect(serverEnv.aiModel("gemini")).toBe("gemini-2.5-flash");
+    expect(serverEnv.aiModel("openai")).toBe("gpt-4.1-mini");
+    expect(serverEnv.aiModel("anthropic")).toBe("claude-haiku-4-5");
+    vi.stubEnv("OPENAI_MODEL", "gpt-x");
+    expect(serverEnv.aiModel("openai")).toBe("gpt-x");
+  });
+
+  test("keys are read at call time", () => {
+    expect(serverEnv.aiKey("anthropic")).toBeUndefined();
+    vi.stubEnv("ANTHROPIC_API_KEY", "test-key");
+    expect(serverEnv.aiKey("anthropic")).toBe("test-key");
+  });
+});

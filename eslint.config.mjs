@@ -2,32 +2,324 @@ import { defineConfig, globalIgnores } from "eslint/config";
 import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
 
+// Layer boundaries (docs/plans/2026-12-01-phase-2-foundations.md, step 10).
+//
+// Flat config does not merge a rule's options across blocks: for a file matched by several
+// blocks, the last matching block wins. So every block below sets the complete list for its files,
+// built from the named groups; boundary() adds the filesystem and environment bans to every block
+// unless it opts out, and block 0 applies them to any file in src/** no other block covers.
+// tests/** is outside all blocks on purpose.
+
+// ---- no-restricted-imports: paths ----
+const FS = [
+  { name: "fs", message: "Only src/server/repos/** may touch the filesystem." },
+  { name: "node:fs", message: "Only src/server/repos/** may touch the filesystem." },
+  { name: "fs/promises", message: "Only src/server/repos/** may touch the filesystem." },
+  { name: "node:fs/promises", message: "Only src/server/repos/** may touch the filesystem." },
+];
+
+// ---- no-restricted-imports: patterns ----
+const SERVER = {
+  regex: "^(@|\\.\\.?)(/.*)?/server(/|$)",
+  message: "UI and shared code must call the HTTP API (/api/v1), not import src/server/**.",
+};
+
+const AI_MODELS = {
+  group: ["@tensorflow/*", "@tensorflow-models/*", "@/lib/vision-breed-detector"],
+  message: "Marketing and template pages must not load AI models or server storage.",
+};
+
+const UI_MODULES = {
+  group: [
+    "react",
+    "react/*",
+    "react-dom",
+    "react-dom/*",
+    "next/link",
+    "next/navigation",
+    "next/image",
+    "next/font/*",
+    "next/og",
+    "next/script",
+    "next/dynamic",
+    "lucide-react",
+    "qrcode",
+    "@tensorflow/*",
+    "@tensorflow-models/*",
+    "@/app/**",
+    "@/components/**",
+    "@/content/**",
+    "@/lib/seo/**",
+    "@/lib/fonts",
+    "@/lib/vision-breed-detector",
+    "@/lib/use-session-state",
+    "@/lib/image-downscale",
+  ],
+  message: "Server code must not import UI modules.",
+};
+
+const NEXT = {
+  group: ["next", "next/*"],
+  message: "Only src/server/http.ts and src/server/demo-session.ts may import Next.",
+};
+
+// Concrete implementations, by alias or by any relative path (e.g. "../repos/json").
+const IMPLS_MESSAGE =
+  "Depend on the interfaces; only src/server/container.ts picks implementations.";
+const IMPLS = {
+  group: [
+    "@/server/repos/json",
+    "@/server/repos/json/**",
+    "@/server/repos/memory",
+    "@/server/ai/provider",
+    "**/repos/json",
+    "**/repos/json/**",
+    "**/repos/memory",
+    "**/ai/provider",
+  ],
+  message: IMPLS_MESSAGE,
+};
+const IMPLS_RELATIVE = {
+  regex: "^\\.\\.?/(.*/)?(repos/(json|memory)|ai/provider)(/.*)?$",
+  message: IMPLS_MESSAGE,
+};
+
+const HANDLER_MESSAGE =
+  "Route handlers use @/server/container, @/server/http, @/server/demo-session and @/server/dto only.";
+const HANDLER_INTERNALS = {
+  group: [
+    "@/server/repos/**",
+    "@/server/ai/**",
+    "@/server/services/**",
+    "@/server/config/**",
+    "@/server/log",
+    "@/server/errors",
+    "@/server/demo-sid",
+  ],
+  message: HANDLER_MESSAGE,
+};
+// The same modules by relative path (e.g. "../../../../server/config/env").
+const HANDLER_INTERNALS_RELATIVE = {
+  regex:
+    "^\\.\\.?/(.*/)?server/((repos|ai|services|config)(/.*)?|log|errors|demo-sid)$",
+  message: HANDLER_MESSAGE,
+};
+
+const NO_APP = { group: ["@/app/**"], message: "Library and shared code must not import app code." };
+
+const SHARED_UI = {
+  group: [
+    "react",
+    "react/*",
+    "react-dom",
+    "react-dom/*",
+    "lucide-react",
+    "@/app/**",
+    "@/components/**",
+    "@/content/**",
+  ],
+  message: "src/shared is used by both sides: no React, no UI, no app code.",
+};
+
+// ---- no-restricted-syntax ----
+const NO_ENV = {
+  selector: "MemberExpression[object.name='process'][property.name='env']",
+  message: "Only src/server/config/env.ts reads environment variables.",
+};
+const NO_USE_CLIENT = {
+  selector: "ExpressionStatement[directive='use client']",
+  message: "Server and shared code must not be a client module.",
+};
+const NO_DYNAMIC_SERVER = {
+  selector: "ImportExpression[source.value=/^[@.]+[/](.*[/])?server([/]|$)/]",
+  message: "UI and shared code must call the HTTP API (/api/v1), not import src/server/**.",
+};
+// Dynamic import() of the same modules the static rules ban. esquery cannot parse "|" inside a
+// regex, so there is one selector per module.
+const dynamicImportBan = (pattern, message) => ({
+  selector: `ImportExpression[source.value=/${pattern}/]`,
+  message,
+});
+const NO_DYNAMIC_IMPLS = [
+  "[/]repos[/]json([/].*)?$",
+  "[/]repos[/]memory$",
+  "[/]ai[/]provider$",
+].map((p) => dynamicImportBan(p, IMPLS_MESSAGE));
+const NO_DYNAMIC_HANDLER_INTERNALS = [
+  "server[/]repos([/].*)?$",
+  "server[/]ai([/].*)?$",
+  "server[/]services([/].*)?$",
+  "server[/]config([/].*)?$",
+  "server[/]log$",
+  "server[/]errors$",
+  "server[/]demo-sid$",
+].map((p) => dynamicImportBan(p, HANDLER_MESSAGE));
+
+// The SEO exception: only these public, non-secret variables, and only as process.env.NAME.
+const PUBLIC_SEO_ENV = [
+  "NEXT_PUBLIC_SITE_URL",
+  "VERCEL_PROJECT_PRODUCTION_URL",
+  "VERCEL_ENV",
+  "GOOGLE_SITE_VERIFICATION",
+  "BING_SITE_VERIFICATION",
+];
+const PUBLIC_ENV_MESSAGE = `Only public env vars may be read here: ${PUBLIC_SEO_ENV.join(", ")}.`;
+const ONLY_PUBLIC_ENV = [
+  {
+    selector:
+      "MemberExpression[object.object.name='process'][object.property.name='env']" +
+      PUBLIC_SEO_ENV.map((name) => `:not([property.name='${name}'])`).join(""),
+    message: PUBLIC_ENV_MESSAGE,
+  },
+  {
+    selector: "MemberExpression[object.object.name='process'][object.property.name='env'][computed=true]",
+    message: PUBLIC_ENV_MESSAGE,
+  },
+  {
+    // `const { X } = process.env`, `const env = process.env`, `f(process.env)`, …
+    selector: ":not(MemberExpression) > MemberExpression[object.name='process'][property.name='env']",
+    message: PUBLIC_ENV_MESSAGE,
+  },
+];
+
+// Relative spellings of the UI modules (e.g. "../../components/Navbar" from src/server/services).
+const UI_MODULES_RELATIVE = {
+  regex:
+    "^\.\.?/(.*/)?(app|components|content|lib/seo|lib/fonts|lib/vision-breed-detector|lib/use-session-state|lib/image-downscale)(/.*)?$",
+  message: UI_MODULES.message,
+};
+// Dynamic import() of UI code (alias or relative) and of React, one selector per module.
+const NO_DYNAMIC_UI = [
+  "^(@|[.][.]?)[/](.*[/])?app([/].*)?$",
+  "^(@|[.][.]?)[/](.*[/])?components([/].*)?$",
+  "^(@|[.][.]?)[/](.*[/])?content([/].*)?$",
+  "^(@|[.][.]?)[/](.*[/])?lib[/]seo([/].*)?$",
+  "^react(-dom)?([/].*)?$",
+].map((p) => dynamicImportBan(p, UI_MODULES.message));
+
+// ---- Applied by boundary() to every block unless the block opts out ----
+const FS_MESSAGE = "Only src/server/repos/** may touch the filesystem.";
+// fs, node:fs, fs/promises, node:fs/promises by import(), and by require().
+const NO_DYNAMIC_FS = [
+  { selector: "ImportExpression[source.value=/^(node:)?fs([/]promises)?$/]", message: FS_MESSAGE },
+  {
+    selector: "CallExpression[callee.name='require'][arguments.0.value=/^(node:)?fs([/]promises)?$/]",
+    message: FS_MESSAGE,
+  },
+];
+
+const ENV_MESSAGE = NO_ENV.message;
+// The process module is another way to reach env (`import { env } from "node:process"`).
+const PROCESS_MODULE = [
+  { name: "process", message: ENV_MESSAGE },
+  { name: "node:process", message: ENV_MESSAGE },
+];
+const NO_PROCESS_MODULE = [
+  { selector: "ImportExpression[source.value=/^(node:)?process$/]", message: ENV_MESSAGE },
+  {
+    selector: "CallExpression[callee.name='require'][arguments.0.value=/^(node:)?process$/]",
+    message: ENV_MESSAGE,
+  },
+  // globalThis.process.env, window.process.env, global.process.env
+  {
+    selector: "MemberExpression[object.type='MemberExpression'][object.property.name='process'][property.name='env']",
+    message: ENV_MESSAGE,
+  },
+];
+
+/**
+ * One block's complete no-restricted-imports / no-restricted-syntax lists. By default it also
+ * bans the filesystem (static, import() and require()) and every environment read (process.env,
+ * the process module); `fs: "allow"` is for the repos, `env: "public"` for the two SEO files and
+ * `env: "allow"` for src/server/config/env.ts.
+ */
+function boundary(files, { patterns = [], syntax = [], ignores, fs = "deny", env = "deny" } = {}) {
+  const paths = [...(fs === "deny" ? FS : []), ...(env === "allow" ? [] : PROCESS_MODULE)];
+  const allSyntax = [
+    ...syntax,
+    ...(fs === "deny" ? NO_DYNAMIC_FS : []),
+    ...(env === "deny" ? [NO_ENV] : env === "public" ? ONLY_PUBLIC_ENV : []),
+    ...(env === "allow" ? [] : NO_PROCESS_MODULE),
+  ];
+  return {
+    files,
+    ...(ignores ? { ignores } : {}),
+    rules: {
+      "no-restricted-imports": ["error", { paths, patterns }],
+      "no-restricted-syntax": ["error", ...allSyntax],
+    },
+  };
+}
+
+const SERVER_UI = [UI_MODULES, UI_MODULES_RELATIVE];
+
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
-  // Marketing and template pages must stay light and server-only: no AI models, no storage.
-  {
-    files: ["src/components/marketing/**", "src/content/**", "src/lib/seo/**"],
-    rules: {
-      "no-restricted-imports": [
-        "error",
-        {
-          patterns: [
-            {
-              group: [
-                "@tensorflow/*",
-                "@tensorflow-models/*",
-                "@/lib/vision-breed-detector",
-                "@/lib/ai-provider",
-                "@/lib/store",
-              ],
-              message: "Marketing and template pages must not load AI models or server storage",
-            },
-          ],
-        },
-      ],
-    },
-  },
+
+  // 0. Default for all of src (e.g. src/instrumentation.ts, src/proxy.ts): no env, no fs.
+  boundary(["src/**"]),
+  // 1. UI: pages, layouts, components. Data only over HTTP.
+  boundary(["src/app/**", "src/components/**"], {
+    ignores: ["src/app/api/**"],
+    patterns: [SERVER],
+    syntax: [NO_DYNAMIC_SERVER],
+  }),
+  // 2. Isomorphic library and shared code.
+  boundary(["src/lib/**", "src/shared/**", "src/content/**"], {
+    patterns: [SERVER, NO_APP],
+    syntax: [NO_DYNAMIC_SERVER],
+  }),
+  // 3. Marketing and template pages stay light: no AI models, no server code.
+  boundary(["src/components/marketing/**", "src/content/**", "src/lib/seo/**"], {
+    patterns: [SERVER, NO_APP, AI_MODELS],
+    syntax: [NO_DYNAMIC_SERVER],
+  }),
+  // 4. The two SEO files that read public, non-secret env vars (site URL, Vercel environment,
+  //    search-console verification tokens rendered as public meta tags): an allowlist, not NO_ENV.
+  boundary(["src/lib/seo/site.ts", "src/lib/seo/metadata.ts"], {
+    patterns: [SERVER, NO_APP, AI_MODELS],
+    syntax: [NO_DYNAMIC_SERVER],
+    env: "public",
+  }),
+  // 5. Shared by both sides: no Next, no React, never a client module.
+  boundary(["src/shared/**"], {
+    patterns: [SERVER, NEXT, SHARED_UI],
+    syntax: [NO_USE_CLIENT, NO_DYNAMIC_SERVER],
+  }),
+  // 6. Route handlers: parse → one service call → DTO.
+  boundary(["src/app/api/**"], {
+    patterns: [...SERVER_UI, HANDLER_INTERNALS, HANDLER_INTERNALS_RELATIVE, IMPLS, IMPLS_RELATIVE],
+    syntax: [NO_USE_CLIENT, ...NO_DYNAMIC_UI, ...NO_DYNAMIC_HANDLER_INTERNALS, ...NO_DYNAMIC_IMPLS],
+  }),
+  // 7. Server code: no UI, no Next, no concrete implementations, no env.
+  boundary(["src/server/**"], {
+    patterns: [...SERVER_UI, NEXT, IMPLS, IMPLS_RELATIVE],
+    syntax: [NO_USE_CLIENT, ...NO_DYNAMIC_UI, ...NO_DYNAMIC_IMPLS],
+  }),
+  // 8. The two server files that wrap Next (responses, cookies).
+  boundary(["src/server/http.ts", "src/server/demo-session.ts"], {
+    patterns: [...SERVER_UI, IMPLS, IMPLS_RELATIVE],
+    syntax: [NO_USE_CLIENT, ...NO_DYNAMIC_UI, ...NO_DYNAMIC_IMPLS],
+  }),
+  // 9. Repo implementations: the only place that touches the filesystem.
+  boundary(["src/server/repos/**"], {
+    patterns: [...SERVER_UI, NEXT],
+    syntax: [NO_USE_CLIENT, ...NO_DYNAMIC_UI],
+    fs: "allow",
+  }),
+  // 10. The only file that reads environment variables.
+  boundary(["src/server/config/env.ts"], {
+    patterns: [...SERVER_UI, NEXT, IMPLS, IMPLS_RELATIVE],
+    syntax: [NO_USE_CLIENT, ...NO_DYNAMIC_UI, ...NO_DYNAMIC_IMPLS],
+    env: "allow",
+  }),
+  // 11. The composition root: the only file that picks implementations.
+  boundary(["src/server/container.ts"], {
+    patterns: [...SERVER_UI, NEXT],
+    syntax: [NO_USE_CLIENT, ...NO_DYNAMIC_UI],
+  }),
+
   // Override default ignores of eslint-config-next.
   globalIgnores([
     // Default ignores of eslint-config-next:
@@ -35,6 +327,10 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Test and report output.
+    "coverage/**",
+    "playwright-report/**",
+    "test-results/**",
   ]),
 ]);
 

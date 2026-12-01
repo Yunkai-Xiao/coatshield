@@ -1,5 +1,8 @@
+import "server-only";
 import { cookies, headers } from "next/headers";
+import { serverEnv } from "./config/env";
 import { DEMO_TTL_MS, newDemoSid, parseDemoSid } from "./demo-sid";
+import type { VisitorSession } from "./services/types";
 
 export const DEMO_COOKIE = "cs_demo_sid";
 
@@ -21,7 +24,7 @@ export async function ensureDemoSession(): Promise<string> {
 
   const sid = newDemoSid(now);
   const secure =
-    Boolean(process.env.VERCEL) || (await headers()).get("x-forwarded-proto") === "https";
+    serverEnv.isVercel() || (await headers()).get("x-forwarded-proto") === "https";
   store.set(DEMO_COOKIE, sid, {
     httpOnly: true,
     sameSite: "lax",
@@ -30,4 +33,12 @@ export async function ensureDemoSession(): Promise<string> {
     secure,
   });
   return sid;
+}
+
+/** The demo cookie session as the services' VisitorSession. */
+export function visitorSession(): VisitorSession {
+  return {
+    read: async () => ({ sandboxId: await readDemoSession() }),
+    ensure: async () => ({ sandboxId: await ensureDemoSession() }),
+  };
 }

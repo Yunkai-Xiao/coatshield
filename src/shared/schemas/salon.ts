@@ -20,3 +20,26 @@ export const SalonPolicyUpdateSchema = z
   });
 
 export type SalonPolicyUpdate = z.infer<typeof SalonPolicyUpdateSchema>;
+
+/** The only salon fields a visitor's policy update may store. */
+export const SALON_POLICY_FIELDS = [
+  "name",
+  "city",
+  "dematRatePer15Min",
+  "cancellationHours",
+  "noShowFeePercent",
+  "seniorSurcharge",
+  "threeStrikeMattingRule",
+] as const satisfies readonly (keyof SalonPolicyUpdate)[];
+
+/**
+ * The defined policy fields of `patch`, and nothing else. Storage and services use this instead
+ * of spreading the object, so a SalonConfig-shaped value can never overwrite `slug` or `currency`.
+ */
+export function pickPolicyFields(patch: SalonPolicyUpdate): SalonPolicyUpdate {
+  const picked: Record<string, unknown> = {};
+  for (const key of SALON_POLICY_FIELDS) {
+    if (patch[key] !== undefined) picked[key] = patch[key];
+  }
+  return picked as SalonPolicyUpdate;
+}

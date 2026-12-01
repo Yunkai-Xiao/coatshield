@@ -25,6 +25,7 @@ import {
 } from "@/lib/vision-breed-detector";
 import { SignaturePad } from "@/components/SignaturePad";
 import { DemoBanner } from "@/components/DemoBanner";
+import { apiPaths } from "@/shared/api/paths";
 import {
   COAT_PHOTO_OPTS,
   VACCINE_DOC_OPTS,
@@ -269,7 +270,7 @@ function IntakeContent() {
   });
 
   useEffect(() => {
-    fetch("/api/salon")
+    fetch(apiPaths.salon)
       .then((r) => r.json())
       .then((d) => {
         if (d.salon) setSalon(d.salon);
@@ -360,7 +361,7 @@ function IntakeContent() {
     setAnalyzing(true);
     setErrorMsg(null);
     try {
-      const res = await fetch("/api/analyze-coat", {
+      const res = await fetch(apiPaths.analyzeCoat, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -411,7 +412,7 @@ function IntakeContent() {
         }
         if (!isCurrent()) return;
       }
-      const res = await fetch("/api/verify-vaccine", {
+      const res = await fetch(apiPaths.verifyVaccine, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ imageDataUrl }),
@@ -473,7 +474,7 @@ function IntakeContent() {
     try {
       // The server recomputes the coat assessment and assigns the salon; neither is sent.
       const nowDisplay = new Date().toLocaleString();
-      const res = await fetch("/api/intakes", {
+      const res = await fetch(apiPaths.intakes, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

@@ -60,6 +60,37 @@ cp .env.example .env.local
 - **OpenAI**: `AI_PROVIDER=openai` + `OPENAI_API_KEY=...`
 - **Anthropic Claude**: `AI_PROVIDER=anthropic` + `ANTHROPIC_API_KEY=...`
 
+## Development
+
+Node 24 (`.nvmrc`), npm. Plan: [`docs/plans/2026-12-01-phase-2-foundations.md`](./docs/plans/2026-12-01-phase-2-foundations.md).
+
+```bash
+npm ci
+npm run check        # lint (0 errors) + typecheck + unit/route tests + build; CI runs the same on every push
+npm run test         # Vitest: unit, service, repo-contract, route-handler and lint-boundary tests
+npm run test:watch
+```
+
+The API lives at `/api/v1` (paths in `src/shared/api/paths.ts`, response types in `src/shared/api/dto.ts`); the old `/api/*` paths are deprecated aliases (rewrites in `next.config.ts`). Tests never write to `./data` and never call an AI provider.
+
+Layers (enforced by `eslint.config.mjs` and tested in `tests/unit/lint-boundaries.test.ts`):
+
+| Path | Role | Rules |
+| :--- | :--- | :--- |
+| `src/app/**`, `src/components/**` | UI: pages, layouts, components | Data only over HTTP (`/api/v1`): no `src/server` imports, no `fs`, no `process.env` |
+| `src/app/api/v1/**` | Route handlers | Parse → one service call → DTO; only `@/server/container`, `http`, `demo-session`, `dto` and `@/shared` |
+| `src/server/container.ts` | Composition root | The only file that picks implementations (Phase 3 swaps the repos here) |
+| `src/server/services/` | Business rules | No Next, no React, no `fs`, no `process.env`, no concrete repo |
+| `src/server/repos/types.ts` | Repo interfaces (async, scoped) | |
+| `src/server/repos/json/` | Sandboxed JSON demo store | The only code that touches the filesystem |
+| `src/server/repos/memory.ts` | In-memory repos for tests | |
+| `src/server/ai/` | `AiPort` interface + provider (Gemini / OpenAI / Anthropic / demo) | |
+| `src/server/config/env.ts` | Server environment | **The only file that reads env vars** (plus two public SEO files) |
+| `src/server/http.ts`, `demo-session.ts` | Request/response helpers, cookie session | The only server files that import Next |
+| `src/server/log.ts`, `errors.ts`, `dto.ts` | Logger (closed field set, no bodies or PII), HTTP errors, DTO mappers | |
+| `src/shared/**` | zod schemas, API paths and DTO types | Used by both sides: no Next, no React |
+| `src/lib/**` | Isomorphic library code and types | No `src/server` imports |
+
 ## Local Development & Deployment
 
 ```bash

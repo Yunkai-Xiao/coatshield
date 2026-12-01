@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { useLocale } from "@/components/LocaleProvider";
 import { DemoBanner } from "@/components/DemoBanner";
+import { apiPaths } from "@/shared/api/paths";
 import { LOCALE_FULL_NAMES, LOCALE_LABELS, STYLE_PRESET_LABELS } from "@/lib/i18n";
 import { generateSalonWaiverDocument } from "@/lib/waiver-template";
 import {
@@ -59,8 +60,8 @@ function DashboardContent() {
 
   useEffect(() => {
     Promise.all([
-      fetch("/api/intakes").then((r) => r.json()),
-      fetch("/api/salon").then((r) => r.json()),
+      fetch(apiPaths.intakes).then((r) => r.json()),
+      fetch(apiPaths.salon).then((r) => r.json()),
     ])
       .then(([intakeData, salonData]) => {
         if (Array.isArray(intakeData.intakes)) {
@@ -123,7 +124,7 @@ function DashboardContent() {
   const updateStatus = async (id: string, status: IntakeStatus) => {
     setRequestFailed(false);
     try {
-      const res = await fetch(`/api/intakes/${id}`, {
+      const res = await fetch(apiPaths.intake(id), {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status }),
@@ -145,7 +146,7 @@ function DashboardContent() {
     setRequestFailed(false);
     try {
       // Only the policy fields; the server ignores everything else on SalonConfig.
-      const res = await fetch("/api/salon", {
+      const res = await fetch(apiPaths.salon, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
