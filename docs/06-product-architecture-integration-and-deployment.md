@@ -1,0 +1,82 @@
+# CoatShield Architecture: Booking Software Integration, UX Separation, AI Costs & Deployment
+
+> **Summary:** Captures all product design refinements, integration architecture for existing salon software, AI unit economics, and production deployment details for CoatShield.
+
+---
+
+## 1. How CoatShield Integrates With Existing Booking Software ("Plugin Strategy")
+
+Salons rarely want to rip out **MoeGo**, **Square Appointments**, **Vagaro**, **Setmore**, or **Gingr**. CoatShield integrates alongside them in three progressive layers:
+
+### Layer 1: Zero-Code "Smart Link" Drop-In (Works Today with 100% of Salons)
+* Every salon gets a clean, white-labeled URL (e.g., `/intake/kumo-atelier?booking_id=...`) + printable counter QR code.
+* **Where salons paste it (takes 2 minutes):**
+  1. Inside **MoeGo / Square / Vagaro / Setmore's automated Booking Confirmation SMS/Email template**: *"Thanks for booking! Please complete your 60-second Coat & Style Check 24h before drop-off: [link]"*.
+  2. As the **"New Client Request"** button on Instagram bio, WeChat, Xiaohongshu, and Google Business Profile (replacing messy DM threads).
+* Zero API keys or IT setup needed by the shop owner.
+
+### Layer 2: Browser Extension "Calendar Overlay" (Best "Plugin" UX for MoeGo & Web Calendars)
+* Because closed SaaS tools like MoeGo restrict public write APIs on lower plans, the highest-leverage next engineering step is a lightweight **CoatShield Chrome/Edge Extension** for the salon's front-desk computer/tablet:
+  - Reads the client phone number or pet name visible on the open **MoeGo / Vagaro / Gingr / DaySmart** calendar screen.
+  - Injects a compact **CoatShield Prep Pill** right next to the appointment (`🔴 HIGH MAT +45m`, `🟢 Vax Verified`, `🇯🇵/🇨🇳 Translated Spec`) and opens the full CoatShield slide-over drawer in one click—feeling 100% native inside their existing calendar.
+
+### Layer 3: Official Webhooks & Sync (Square Appointments, Acuity, Zapier)
+* **Square Appointments** offers free, open OAuth + Webhooks (`booking.created`, `booking.updated`) and Customer Custom Attributes:
+  - When a booking is created in Square → CoatShield automatically texts the white-labeled intake link → once signed, CoatShield writes the **Estimated Duration Buffer, Vaccine Expiry, and Translated Cut Recipe** straight back into the Square Appointment Note!
+
+---
+
+## 2. Photo-First Breed Auto-Detection & Structured Selector
+
+### Problem Identified During UX Review
+Free-text `"Breed / Mix"` inputs cause constant spelling variations (*"golden doddle"*, *"miniature poodel"*, *"teddy"*, *"マルプー"*), breaking automated coat-group pricing and slowing mobile pet parents down on their phones.
+
+### Solution Built (`src/lib/breeds.ts` & `src/app/intake/[slug]/page.tsx`)
+1. **Photo-First Step:** The very first action on `/intake/[slug]` is snapping or uploading the pet's photo.
+2. **AI Breed Guess Badge:** Vision AI inspects the image and displays `✦ AI detected from photo: Goldendoodle` (localized across `EN / 中文 / 日本語 / 한국어`), automatically pre-selecting the breed and a sensible default weight.
+3. **One-Tap Popular Breed Chips + 20-Breed Localized Dropdown:**
+   - 7 quick-tap pills for top urban boutique breeds (*Goldendoodle, Toy/Mini Poodle, Bichon Frise, Maltese, Maltipoo/Cavapoo, Shih Tzu, Pomeranian*).
+   - Full 20-option dropdown (including Corgi, Shiba Inu, Yorkie, Mini Schnauzer, Labradoodle/Bernedoodle, Golden Retriever, Samoyed/Husky, Cavalier, Westie, Frenchie/Pug, Long-Haired Cat, Small Mix, Medium–Large Mix) mapped to coat groups (`curly`, `long_silky`, `double_coat`, `wire`, `short_smooth`).
+
+---
+
+## 3. Strict Audience Separation: Pet Parents vs. Groomers
+
+### Problem Identified During UX Review
+Showing a pet parent a bright red **`HIGH MATTING RISK`** badge or blunt staff triage instructions (*"Likely pelted—shave with #7 blade"*) feels judgmental and shaming, causing owners to abandon the intake form or arrive defensive. Also, pet parents clicking a salon's check-in link should never see B2B SaaS navigation (`Overview`, `Groomer Desk`, `Free Waiver Tool`).
+
+### Solution Built
+| Surface | Audience | Header / Branding | Tone & Information Shown |
+| :--- | :--- | :--- | :--- |
+| **`/intake/[slug]`** | **Pet Parent (Client)** | **100% White-Labeled Salon Header** (`Kumo Pet Atelier · Cambie Village, Vancouver` + `EN/中文/日本語/한국어` toggle only; zero CoatShield SaaS tabs) | **Warm, Zero-Shame Care Guidance:**<br>• High risk → *"Extra-TLC Fluffy Coat / 需要温柔加时护理"* (*"Your stylist will reserve an extra ~45 min of gentle coat-care time..."*)<br>• Moderate → *"Gentle Detangling Care / 建议轻柔顺毛加时"*<br>• Low → *"Plush & Styling-Ready / 毛况极佳 · 适合精致造型"* |
+| **`/dashboard`** | **Groomer & Front-Desk Staff (Private)** | Full **CoatShield** Staff Navigation + Queue Counters | **Blunt Operational & Margin Triage:**<br>• Red `HIGH MATTING RISK` alerts, `+$45m demat` buffer warnings, `#5/#7 Humane Shave-Down` advisories<br>• `Quiet 1-on-1`, `Senior Comfort`, `Dryer Sensitive` flags<br>• 1-click **Stylist Reading Language** translator (`EN / 中文 / 日本語 / 한국어`)<br>• Vaccine OCR status + timestamped e-signature proof |
+
+---
+
+## 4. Provider-Agnostic Vision AI & Unit Economics
+
+Implemented in `src/lib/ai-provider.ts` using native `fetch` (zero heavy SDK bloat):
+* **`AI_PROVIDER=demo`** (Default): Instant deterministic coat & vaccine simulation—zero API cost, safe for public demos.
+* **`AI_PROVIDER=gemini`**: Uses `gemini-2.5-flash` multimodal vision.
+* **`AI_PROVIDER=openai`**: Uses `gpt-4o-mini` multimodal vision.
+* **`AI_PROVIDER=anthropic`**: Uses `claude-3-5-haiku-latest` multimodal vision.
+
+**Unit Economics at Scale:**
+* 1 coat photo + 1 vaccine receipt + 4-language cut translation ≈ **1,500–2,500 input tokens + 400 output tokens**.
+* Cost on Gemini Flash / GPT-4o-mini: **~$0.0005 to $0.003 per completed intake** (**~$0.50–$3.00 per 1,000 dogs!**).
+* Against a **$49–$99/month** SaaS subscription per salon (averaging 150–400 grooms/month = <$1.20/mo AI COGS), gross software margin exceeds **97%**.
+
+---
+
+## 5. Production Deployment & Git SHA-256 Engineering Note
+
+* **Live Production URL:** [https://coatshield.vercel.app](https://coatshield.vercel.app)
+* **Serverless Storage (`src/lib/store.ts`):**
+  - On Vercel's read-only `/var/task` Lambda filesystem, `store.ts` automatically writes to `/tmp/coatshield-store.json` with an in-memory fallback (`memoryFallback`) so demo submissions never throw `EROFS`.
+  - **Next Step Before First Paying Salon:** Replace `store.ts` with **Supabase (Postgres + Storage)** free tier + Clerk/Supabase Auth so salon data persists permanently across serverless cold starts.
+* **Why GitHub Auto-Clone Initially Failed on Vercel (Important Repo Note):**
+  - `Yunkai-Xiao/coatshield` was initialized on GitHub with Git's newer **`extensions.objectformat=sha256`** hash format (`git rev-parse --show-object-format` → `sha256`).
+  - As of late 2026, Vercel's GitHub webhook cloner only supports standard `sha1` Git repos (`Cloning failed: There was a permanent problem cloning the repo`), whereas deploying via **Vercel CLI (`npx vercel --prod`)** uploads source files directly and builds in ~26 seconds!
+  - **How to deploy future updates:**
+    - Run `npx vercel --prod` from the repo directory, **OR**
+    - If you want automatic GitHub-push deployments on Vercel, create a fresh GitHub repository initialized with default **SHA-1** format, push this tree there, and connect that SHA-1 repo in Vercel Project Settings → Git.
