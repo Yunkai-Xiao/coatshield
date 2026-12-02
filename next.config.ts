@@ -6,6 +6,9 @@ const nextConfig: NextConfig = {
   images: {
     unoptimized: true,
   },
+  // The Postgres driver is loaded with Node's own import at run time, not bundled (it is not on
+  // Next's automatic list, unlike `pg`). Only src/server/repos/postgres/** imports it.
+  serverExternalPackages: ["postgres"],
   // English marketing pages are unprefixed; /en URLs would be duplicates.
   async redirects() {
     return [

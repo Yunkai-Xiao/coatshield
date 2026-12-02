@@ -41,6 +41,13 @@ export const serverEnv = {
   isServerless(): boolean {
     return Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
   },
+  /**
+   * The runtime Postgres connection string (the pooled one). Unset or empty: the JSON demo store.
+   * A secret: never log it, never put it in an error message.
+   */
+  databaseUrl(): string | undefined {
+    return process.env.DATABASE_URL || undefined;
+  },
   /** Tests only: redirects the demo store. Must stay unset on Vercel. */
   dataDirOverride(): string | undefined {
     return process.env.COATSHIELD_DATA_DIR || undefined;

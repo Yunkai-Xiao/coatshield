@@ -19,8 +19,8 @@ const PORT_CHECK_TIMEOUT_MS = 2_000;
 const STOP_TIMEOUT_MS = 10_000;
 
 /**
- * The server's environment: the runner's, with the data directory and AI mode forced. Provider
- * keys and models are set to "" rather than deleted: Next loads .env files only for variables
+ * The server's environment: the runner's, with the data directory, AI mode and JSON store
+ * forced. Provider keys, models and DATABASE_URL are set to "" rather than deleted: Next loads .env files only for variables
  * that are undefined, so a deleted key could come back from .env.local. "" counts as unset.
  */
 function serverEnv(dataDir: string): NodeJS.ProcessEnv {
@@ -33,6 +33,8 @@ function serverEnv(dataDir: string): NodeJS.ProcessEnv {
     GEMINI_MODEL: "",
     OPENAI_MODEL: "",
     ANTHROPIC_MODEL: "",
+    // The browser suite runs on the JSON demo store, even if .env.local sets a database.
+    DATABASE_URL: "",
     COATSHIELD_DATA_DIR: dataDir,
     NEXT_TELEMETRY_DISABLED: "1",
   };

@@ -28,6 +28,12 @@ export interface OkResponse {
   ok: true;
 }
 
+export interface HealthResponse {
+  ok: true;
+  /** Which store answers: Postgres when DATABASE_URL is set, else the JSON demo store. */
+  store: "postgres" | "json";
+}
+
 export interface SalonResponse {
   salon: SalonDTO;
   activeProvider: AIProviderMode;
@@ -56,6 +62,8 @@ export type ApiErrorCode =
   | "unsupported_media_type"
   | "payload_too_large"
   | "not_found"
+  | "service_unavailable"
+  | "session_expired"
   | "server_error";
 
 export interface ApiErrorResponse {

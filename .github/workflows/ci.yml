@@ -18,10 +18,24 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
+    # A throwaway Postgres for this job only (credentials are not secrets; nothing outlives the
+    # job). The database tests run against it and must not skip (REQUIRE_DB_TESTS).
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: coatshield_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres -h 127.0.0.1 -d coatshield_test" --health-interval 5s
+          --health-timeout 5s --health-retries 10
     env:
       AI_PROVIDER: demo
       NEXT_TELEMETRY_DISABLED: "1"
+      TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/coatshield_test
+      REQUIRE_DB_TESTS: "1"
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -35,13 +49,34 @@ jobs:
           key: ${{ runner.os }}-nextjs-${{ hashFiles('package-lock.json') }}-${{ hashFiles('src/**', 'next.config.ts') }}
           restore-keys: |
             ${{ runner.os }}-nextjs-${{ hashFiles('package-lock.json') }}-
+      # The production migration path, against the job database: apply, re-run (nothing to do),
+      # seed, audit. The test run below rebuilds the schema the same way.
+      - name: Migrate (apply)
+        run: npm run db:migrate
+        env:
+          DATABASE_MIGRATION_URL: ${{ env.TEST_DATABASE_URL }}
+      - name: Migrate (again, nothing pending)
+        run: npm run db:migrate
+        env:
+          DATABASE_MIGRATION_URL: ${{ env.TEST_DATABASE_URL }}
+      - name: Seed
+        run: npm run db:seed
+        env:
+          DATABASE_MIGRATION_URL: ${{ env.TEST_DATABASE_URL }}
+      - name: Audit
+        run: npm run db:audit
+        env:
+          DATABASE_MIGRATION_URL: ${{ env.TEST_DATABASE_URL }}
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run test
       - run: npm run build
+      - run: npm run check:bundle
+      # The production server on Postgres (the test run left the schema migrated and seeded).
+      - run: npm run smoke:db
 
   # Browser tests (browser download plus a second build). Not nightly: the suite depends on
-  # nothing external.
+  # nothing external. It runs on the JSON demo store (no DATABASE_URL).
   e2e:
     runs-on: ubuntu-latest
     timeout-minutes: 15

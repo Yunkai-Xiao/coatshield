@@ -21,6 +21,16 @@ describe("CreateIntakeRequestSchema", () => {
   test.each([
     ["an unknown breed", { petBreed: "Dragon" }],
     ["a control character in ownerName", { ownerName: "Bad\u0007Name" }],
+    // Half of a surrogate pair (Postgres cannot store it): nested, leading, and a reversed pair.
+    [
+      "a lone high surrogate in a nested field",
+      { temperament: { ...(validIntakeBody().temperament as object), medicalNotes: "Paw \uD83D" } },
+    ],
+    ["a lone low surrogate in ownerName", { ownerName: "\uDC36 Owner" }],
+    [
+      "a reversed surrogate pair in a style note",
+      { styleSpec: { ...(validIntakeBody().styleSpec as object), customNotes: "x\uDC36\uD83Dy" } },
+    ],
     ["a JPEG signature", { waiver: { ...(validIntakeBody().waiver as object), signatureDataUrl: SMALL_JPEG } }],
     [
       "acceptedMattingClause: false",
@@ -29,6 +39,12 @@ describe("CreateIntakeRequestSchema", () => {
   ])("rejects %s", (_name, overrides) => {
     expect(CreateIntakeRequestSchema.safeParse(validIntakeBody(overrides)).success).toBe(false);
   });
+});
+
+test("well-formed emoji and CJK text are accepted", () => {
+  const temperament = { ...(validIntakeBody().temperament as object), medicalNotes: "🐾 ok" };
+  const body = validIntakeBody({ ownerName: "小林 🐶", temperament });
+  expect(CreateIntakeRequestSchema.safeParse(body).success).toBe(true);
 });
 
 describe("PatchIntakeRequestSchema", () => {

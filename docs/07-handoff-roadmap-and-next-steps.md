@@ -83,6 +83,8 @@ Right now, `src/server/repos/json/store.ts` writes to `/tmp/coatshield-store-v2.
 - Upload coat photos, vaccine receipts, and signature PNGs to **Supabase Storage** (e.g., `coat-photos/{salon_id}/{intake_id}.jpg`) instead of storing raw `data:image/...` base64 strings in JSON rows.
 
 #### Starter SQL Schema for Supabase:
+> **Superseded (Phase 3a):** the real schema is [`supabase/migrations/`](../supabase/migrations/) and [`docs/plans/2026-12-01-phase-3-database.md`](./plans/2026-12-01-phase-3-database.md) (schema `app`, RLS on with no policies, no public insert or read). The draft below is kept for history only; do not run it.
+
 ```sql
 -- 1. Salons (Tenants)
 create table public.salons (
