@@ -45,8 +45,11 @@ test("/api/v1/me reports sign-in off", async ({ request }) => {
   expect(await res.json()).toEqual({ auth: { enabled: false, methods: [] }, user: null, salon: null });
 });
 
-test("the navbar's sign-in link opens /login", async ({ page }) => {
+test("the navbar has no sign-in link while accounts are closed; /login still answers", async ({ page }) => {
   await page.goto("/");
-  await page.locator("#nav-sign-in").click();
+  await expect(page.locator("#nav-cta-intake")).toBeVisible();
+  await expect(page.locator("#nav-sign-in")).toHaveCount(0);
+  await page.goto("/login");
   await expect(page).toHaveURL(`${BASE_URL}/login`);
+  await expect(page.locator("#login-unavailable")).toBeVisible();
 });

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { AlertCircle } from "lucide-react";
 import { useLocale } from "@/components/LocaleProvider";
 import { SignedInPanel } from "@/components/auth/SignedInPanel";
 import { fetchMe } from "@/components/auth/auth-api";
@@ -35,27 +36,30 @@ export default function DashboardPage() {
   }, [attempt]);
 
   return (
-    <section className="dash-shell">
-      <div className="container-narrow" style={{ maxWidth: 560, padding: "48px 20px" }}>
-        {state.kind === "loading" && <p id="dashboard-checking">{t.auth.checking}</p>}
+    <section className="page-shell">
+      <div className="container-auth">
+        {state.kind === "loading" && (
+          <p id="dashboard-checking" className="panel text-secondary">
+            {t.auth.checking}
+          </p>
+        )}
         {state.kind === "error" && (
-          <div
-            id="dash-load-error"
-            className="inline-alert"
-            role="alert"
-            style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}
-          >
-            <span>{t.demo.loadError}</span>
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              onClick={() => {
-                setState({ kind: "loading" });
-                setAttempt((n) => n + 1);
-              }}
-            >
-              {t.demo.retry}
-            </button>
+          <div id="dash-load-error" className="notice notice-error" role="alert">
+            <AlertCircle size={16} aria-hidden="true" />
+            <div className="cluster grow">
+              <span>{t.demo.loadError}</span>
+              <button
+                type="button"
+                id="dash-retry-btn"
+                className="btn btn-secondary btn-sm"
+                onClick={() => {
+                  setState({ kind: "loading" });
+                  setAttempt((n) => n + 1);
+                }}
+              >
+                {t.demo.retry}
+              </button>
+            </div>
           </div>
         )}
         {state.kind === "ready" && state.me.user && <SignedInPanel email={state.me.user.email} />}

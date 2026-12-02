@@ -19,7 +19,8 @@
     "db:migrate": "tsx scripts/db/migrate.ts",
     "db:seed": "tsx scripts/db/seed-demo.ts",
     "db:audit": "tsx scripts/db/audit.ts",
-    "smoke:db": "node scripts/smoke-db.mjs"
+    "smoke:db": "node scripts/smoke-db.mjs",
+    "ui:snapshots": "node scripts/ui/snapshots.mjs"
   },
   "dependencies": {
     "@tensorflow-models/coco-ssd": "^2.2.3",

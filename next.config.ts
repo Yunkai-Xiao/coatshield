@@ -6,6 +6,11 @@ const nextConfig: NextConfig = {
   images: {
     unoptimized: true,
   },
+  // One branded 404 for unmatched URLs across the three root layouts ((default), (salon), [lang]):
+  // src/app/global-not-found.tsx (node_modules/next/dist/docs/01-app/03-api-reference/03-file-conventions/not-found.md).
+  experimental: {
+    globalNotFound: true,
+  },
   // The Postgres driver is loaded with Node's own import at run time, not bundled (it is not on
   // Next's automatic list, unlike `pg`). Only src/server/repos/postgres/** imports it.
   serverExternalPackages: ["postgres"],

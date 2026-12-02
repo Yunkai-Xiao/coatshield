@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { AlertCircle } from "lucide-react";
 import { Suspense, useEffect, useState, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
 import { useLocale } from "@/components/LocaleProvider";
@@ -84,159 +85,180 @@ function LoginContent() {
   }
 
   return (
-    <section className="dash-shell">
-      <div className="container-narrow" style={{ maxWidth: 480, padding: "48px 20px" }}>
-        <div className="surface-card" style={{ padding: 28 }}>
-          {phase === "checking" && <p id="login-checking">{t.auth.checking}</p>}
+    <section className="page-shell">
+      <div className="container-auth">
+        <div className="panel">
+          {phase === "checking" && (
+            <p id="login-checking" className="text-secondary">
+              {t.auth.checking}
+            </p>
+          )}
 
           {phase === "loadError" && (
-            <div className="inline-alert" role="alert" style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
-              <span>{t.auth.errorGeneric}</span>
-              <button type="button" className="btn btn-secondary btn-sm" onClick={() => setAttempt((n) => n + 1)}>
-                {t.demo.retry}
-              </button>
+            <div className="notice notice-error" role="alert">
+              <AlertCircle size={16} aria-hidden="true" />
+              <div className="cluster grow">
+                <span>{t.auth.errorGeneric}</span>
+                <button type="button" className="btn btn-secondary btn-sm" onClick={() => setAttempt((n) => n + 1)}>
+                  {t.demo.retry}
+                </button>
+              </div>
             </div>
           )}
 
           {phase === "unavailable" && (
-            <div id="login-unavailable">
-              <h1 className="section-title" style={{ fontSize: "1.5rem" }}>
-                {t.auth.unavailableTitle}
-              </h1>
-              <p style={{ color: "var(--ink-secondary)", marginTop: 8 }}>{t.auth.unavailableBody}</p>
-              <Link href="/demo" className="btn btn-primary" id="login-open-demo" style={{ marginTop: 20 }}>
-                {t.auth.tryDemo}
-              </Link>
+            <div id="login-unavailable" className="stack-6">
+              <div className="stack-2">
+                <h1 className="page-title">{t.auth.unavailableTitle}</h1>
+                <p className="text-secondary">{t.auth.unavailableBody}</p>
+              </div>
+              <div className="cluster">
+                <Link href="/demo" className="btn btn-primary" id="login-open-demo">
+                  {t.auth.tryDemo}
+                </Link>
+                <Link href="/intake/kumo-atelier" className="btn btn-secondary" id="login-try-intake">
+                  {t.auth.tryIntake}
+                </Link>
+              </div>
             </div>
           )}
 
           {phase === "email" && (
-            <form id="login-email-form" onSubmit={sendEmail} noValidate>
-              <h1 className="section-title" style={{ fontSize: "1.5rem" }}>
-                {t.auth.loginTitle}
-              </h1>
-              <p style={{ color: "var(--ink-secondary)", marginTop: 8 }}>{t.auth.loginSubtitle}</p>
-              <div className="field" style={{ marginTop: 20 }}>
-                <label htmlFor="login-email">{t.auth.emailLabel}</label>
-                <input
-                  id="login-email"
-                  className="input"
-                  type="email"
-                  name="email"
-                  autoComplete="email"
-                  inputMode="email"
-                  required
-                  maxLength={254}
-                  readOnly={busy}
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                />
+            <form id="login-email-form" className="stack-6" onSubmit={sendEmail} noValidate>
+              <div className="stack-2">
+                <h1 className="page-title">{t.auth.loginTitle}</h1>
+                <p className="text-secondary">{t.auth.loginSubtitle}</p>
               </div>
-              {error && (
-                <p className="inline-alert" role="alert" style={{ marginTop: 12 }}>
-                  {error}
+              <div className="stack-3">
+                <div className="field">
+                  <label htmlFor="login-email">{t.auth.emailLabel}</label>
+                  <input
+                    id="login-email"
+                    className="input"
+                    type="email"
+                    name="email"
+                    autoComplete="email"
+                    inputMode="email"
+                    required
+                    maxLength={254}
+                    readOnly={busy}
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                  />
+                </div>
+                {error && (
+                  <p className="notice notice-error" role="alert">
+                    <AlertCircle size={16} aria-hidden="true" />
+                    <span>{error}</span>
+                  </p>
+                )}
+                <button
+                  type="submit"
+                  id="login-send"
+                  className="btn btn-primary btn-block"
+                  disabled={busy || email.trim() === ""}
+                >
+                  {busy ? t.auth.sending : t.auth.sendLink}
+                </button>
+                <div>
+                  <button
+                    type="button"
+                    id="login-have-code"
+                    className="btn btn-quiet btn-sm"
+                    disabled={busy}
+                    onClick={() => {
+                      setError(null);
+                      setSentTo(email.trim().toLowerCase());
+                      setHaveCode(true);
+                      setCode("");
+                      setPhase("code");
+                    }}
+                  >
+                    {t.auth.haveCode}
+                  </button>
+                </div>
+              </div>
+              <div className="stack-2">
+                <p className="text-sm text-muted">{t.auth.privacyNote}</p>
+                <p className="text-ui">
+                  {t.auth.demoHint}{" "}
+                  <Link href="/demo" id="login-demo-link">
+                    {t.auth.tryDemo}
+                  </Link>
                 </p>
-              )}
-              <button
-                type="submit"
-                id="login-send"
-                className="btn btn-primary"
-                disabled={busy || email.trim() === ""}
-                style={{ marginTop: 16, width: "100%" }}
-              >
-                {busy ? t.auth.sending : t.auth.sendLink}
-              </button>
-              <button
-                type="button"
-                id="login-have-code"
-                className="btn btn-ghost btn-sm"
-                style={{ marginTop: 10 }}
-                disabled={busy}
-                onClick={() => {
-                  setError(null);
-                  setSentTo(email.trim().toLowerCase());
-                  setHaveCode(true);
-                  setCode("");
-                  setPhase("code");
-                }}
-              >
-                {t.auth.haveCode}
-              </button>
-              <p style={{ fontSize: "0.82rem", color: "var(--ink-muted)", marginTop: 14 }}>{t.auth.privacyNote}</p>
-              <p style={{ fontSize: "0.88rem", marginTop: 14 }}>
-                {t.auth.demoHint}{" "}
-                <Link href="/demo" id="login-demo-link" style={{ textDecoration: "underline" }}>
-                  {t.auth.tryDemo}
-                </Link>
-              </p>
+              </div>
             </form>
           )}
 
           {phase === "code" && (
-            <form id="login-code-form" onSubmit={verifyCode} noValidate>
-              <h1 className="section-title" style={{ fontSize: "1.5rem" }} id="login-sent-title">
-                {haveCode ? t.auth.haveCode : t.auth.sentTitle}
-              </h1>
-              {haveCode ? (
-                <div className="field" style={{ marginTop: 20 }}>
-                  <label htmlFor="login-code-email">{t.auth.emailLabel}</label>
+            <form id="login-code-form" className="stack-6" onSubmit={verifyCode} noValidate>
+              <div className="stack-2">
+                <h1 className="page-title" id="login-sent-title">
+                  {haveCode ? t.auth.haveCode : t.auth.sentTitle}
+                </h1>
+                {!haveCode && <p className="text-secondary">{t.auth.sentBody}</p>}
+              </div>
+              <div className="stack-3">
+                {haveCode && (
+                  <div className="field">
+                    <label htmlFor="login-code-email">{t.auth.emailLabel}</label>
+                    <input
+                      id="login-code-email"
+                      className="input"
+                      type="email"
+                      autoComplete="email"
+                      inputMode="email"
+                      maxLength={254}
+                      readOnly={busy}
+                      value={sentTo}
+                      onChange={(e) => setSentTo(e.target.value)}
+                    />
+                  </div>
+                )}
+                <div className="field">
+                  <label htmlFor="login-code">{t.auth.codeLabel}</label>
                   <input
-                    id="login-code-email"
+                    id="login-code"
                     className="input"
-                    type="email"
-                    autoComplete="email"
-                    inputMode="email"
-                    maxLength={254}
-                    readOnly={busy}
-                    value={sentTo}
-                    onChange={(e) => setSentTo(e.target.value)}
+                    type="text"
+                    name="code"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    pattern="[0-9]{6}"
+                    maxLength={6}
+                    value={code}
+                    onChange={(e) => setCode(e.target.value.replace(/[^0-9]/g, ""))}
                   />
                 </div>
-              ) : (
-                <p style={{ color: "var(--ink-secondary)", marginTop: 8 }}>{t.auth.sentBody}</p>
-              )}
-              <div className="field" style={{ marginTop: 20 }}>
-                <label htmlFor="login-code">{t.auth.codeLabel}</label>
-                <input
-                  id="login-code"
-                  className="input"
-                  type="text"
-                  name="code"
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  pattern="[0-9]{6}"
-                  maxLength={6}
-                  value={code}
-                  onChange={(e) => setCode(e.target.value.replace(/[^0-9]/g, ""))}
-                />
+                {error && (
+                  <p className="notice notice-error" role="alert">
+                    <AlertCircle size={16} aria-hidden="true" />
+                    <span>{error}</span>
+                  </p>
+                )}
+                <button
+                  type="submit"
+                  id="login-verify"
+                  className="btn btn-primary btn-block"
+                  disabled={busy || code.length !== 6 || sentTo.trim() === ""}
+                >
+                  {t.auth.verifyCode}
+                </button>
+                <div>
+                  <button
+                    type="button"
+                    id="login-different-email"
+                    className="btn btn-quiet btn-sm"
+                    disabled={busy}
+                    onClick={() => {
+                      setError(null);
+                      setPhase("email");
+                    }}
+                  >
+                    {t.auth.useDifferentEmail}
+                  </button>
+                </div>
               </div>
-              {error && (
-                <p className="inline-alert" role="alert" style={{ marginTop: 12 }}>
-                  {error}
-                </p>
-              )}
-              <button
-                type="submit"
-                id="login-verify"
-                className="btn btn-primary"
-                disabled={busy || code.length !== 6 || sentTo.trim() === ""}
-                style={{ marginTop: 16, width: "100%" }}
-              >
-                {t.auth.verifyCode}
-              </button>
-              <button
-                type="button"
-                id="login-different-email"
-                className="btn btn-ghost btn-sm"
-                style={{ marginTop: 10 }}
-                disabled={busy}
-                onClick={() => {
-                  setError(null);
-                  setPhase("email");
-                }}
-              >
-                {t.auth.useDifferentEmail}
-              </button>
             </form>
           )}
         </div>

@@ -27,6 +27,7 @@ Keep the user's task list current with one step per phase below.
 1. Follow the plan step by step. Before writing Next-specific code, read the relevant guide in `node_modules/next/dist/docs/` (see `AGENTS.md`).
 2. If reality forces a deviation from the plan, make the smallest sensible change and record it under a `## Deviations` heading in the plan, with the reason. Stop and ask the user if the deviation changes the goal or scope.
 3. Each new user-visible string gets en / zh / ja / ko entries.
+3a. **UI changes** (pages, components, CSS, copy): follow `docs/design/design-system.md` and read `docs/design/lessons.md` first. With a dev server running, run `npm run ui:snapshots -- <url> .reviews/ui-snapshots/before` before your first edit and `... /after` when done. Open the affected screenshots yourself (desktop, laptop and mobile, plus zh or ja) and compare; `after/checks.md` must not list anything that `before/checks.md` did not. No inline `style` except runtime values; no new font sizes or colors outside the tokens.
 4. Before review, `npm run check` (lint, typecheck, Vitest, build) must pass, and new behaviour has tests in `tests/`. Fix failures yourself; reviewers' time is for things tools can't catch.
 5. Do not commit before the independent review; commit after Phase 4/5 (see Phase 6).
 
@@ -38,7 +39,7 @@ Run in the background (it takes several minutes; you will be notified when it ex
 pwsh -NoProfile -File scripts/review.ps1 -Plan docs/plans/<plan>.md
 ```
 
-It reviews everything on the branch since `main` (committed, uncommitted and untracked), runs both reviewers in parallel and read-only, and writes `.reviews/<branch>/round-N/{codex,agy,summary}.md`. Exit code: `0` every reviewer produced a report (whatever its verdict), `1` a reviewer failed or timed out, `2` HEAD / index / working tree changed during the review. On `2`, stop and show the user `git status` / `git diff` before anything else. A summary line marked **STALE** is a verdict on different code or a different plan; rerun that reviewer before relying on it.
+When the diff touches UI files it first captures screenshots and layout checks into the round's `ui/` folder and adds the UI checklist to the brief (pass `-BaseUrl http://localhost:<port>` if a dev server is already running for this checkout; otherwise it starts one). It reviews everything on the branch since `main` (committed, uncommitted and untracked), runs both reviewers in parallel and read-only, and writes `.reviews/<branch>/round-N/{codex,agy,summary}.md`. Exit code: `0` every reviewer produced a report (whatever its verdict), `1` a reviewer failed or timed out, `2` HEAD / index / working tree changed during the review. On `2`, stop and show the user `git status` / `git diff` before anything else. A summary line marked **STALE** is a verdict on different code or a different plan; rerun that reviewer before relying on it.
 
 If one reviewer fails or times out, read its `.log`, fix the cause if it is local (bad flag, path), and retry it once alone **in the same round**, with the same plan: `-Plan <plan> -Round <N> -Reviewers codex` (or `agy`). If it still fails, tell the user why (auth, model not available, CLI outdated). Do not silently continue with one reviewer.
 
@@ -46,7 +47,7 @@ If one reviewer fails or times out, read its `.log`, fix the cause if it is loca
 
 Read both reports in full. For **every** finding:
 
-1. Open the cited code and check the claim yourself. Reviewers are often wrong; a finding is not true because it is confident, and it is not false because only one reviewer raised it.
+1. Open the cited code (and, for UI findings, the cited screenshot) and check the claim yourself. Reviewers are often wrong; a finding is not true because it is confident, and it is not false because only one reviewer raised it.
 2. Decide: **Fix**, **Reject** (with the evidence: why the failure scenario cannot happen), or **Defer** (real, but out of this plan's scope; becomes a follow-up).
 3. P0 and P1 findings may only be rejected with concrete evidence. When the two reviewers contradict each other, decide from the code, not by vote.
 
@@ -68,6 +69,7 @@ Run a second round only if round 1 led to a fix for any P0/P1, or to changes bey
 ## Phase 6: Hand-off
 
 - Set the plan's `Status: implemented`.
+- If review found a kind of problem that the plan, the design system or the checklist should have prevented, add a short entry to `docs/design/lessons.md` (UI) or the plan's review log (other), and tighten the rule that would have caught it.
 - Commit on the feature branch without asking (code + plan together; `.reviews/` is git-ignored). Push, open a PR, or deploy only after the user says so: those leave this machine.
 - Tell the user: what was built, the review verdicts, what was fixed / rejected / deferred (with the plan path), and anything not verified (needs a browser, live API key, database). Deferred findings are follow-up tasks; continue with the next roadmap phase unless the user said otherwise.
 

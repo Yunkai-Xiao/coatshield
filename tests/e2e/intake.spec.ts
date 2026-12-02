@@ -30,7 +30,10 @@ for (const { locale, ownerName } of CASES) {
     const external = trackExternalRequests(page);
     await gotoIntake(page);
 
-    if (locale === "zh") await page.locator("#lang-btn-zh").click();
+    if (locale === "zh") {
+      await page.locator("#lang-menu-btn").click();
+      await page.locator("#lang-btn-zh").click();
+    }
     await expect(page.locator("#intake-step-tab-1")).toHaveText(UI[locale].intake.step1);
 
     // Step 1 runs the coat check on the prefilled sample; step 2 appears when it is done.
@@ -48,6 +51,24 @@ for (const { locale, ownerName } of CASES) {
     await drawSignature(page);
     await expect(page.locator("#signature-signed-badge")).toBeVisible();
 
+    // Consent is never pre-ticked: sending without the ticks shows an error and posts nothing.
+    const matting = page.locator("#clause-matting-checkbox");
+    const cancel = page.locator("#clause-cancel-checkbox");
+    await expect(matting).not.toBeChecked();
+    await expect(cancel).not.toBeChecked();
+    let posts = 0;
+    page.on("request", (r) => {
+      if (r.method() === "POST" && new URL(r.url()).pathname === apiPaths.intakes) posts += 1;
+    });
+    await page.locator("#submit-intake-btn").click();
+    await expect(page.getByText(UI[locale].intake.errClauses)).toBeVisible();
+    expect(posts).toBe(0);
+
+    await matting.check();
+    await cancel.check();
+    // The senior clause appears only for senior or 9+ pets; tick it when the sample is one.
+    const senior = page.locator("#clause-senior-checkbox");
+    if (await senior.isVisible()) await senior.check();
     await page.locator("#submit-intake-btn").click();
     const link = page.locator("#success-view-dashboard");
     await expect(link).toBeVisible();

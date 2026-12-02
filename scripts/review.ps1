@@ -10,8 +10,19 @@
   that has run in that round, so retrying one reviewer with -Round N keeps the other's result.
   The script warns if a reviewer changed the working tree, the index, or HEAD.
 
+  UI review: when the change touches anything a user sees (pages, components, CSS, copy), the script first
+  captures screenshots of every page at desktop / laptop / mobile widths plus automatic layout checks
+  (scripts/ui/snapshots.mjs) into the round's ui/ folder, and adds the UI checklist
+  (scripts/review/ui-checklist.md) to the brief, so reviewers judge the rendered pages, not only the code.
+  It uses -BaseUrl if given, otherwise starts `next dev` on -UiPort and stops it afterwards.
+  -UiAudit reviews the whole product's UI instead of the diff (reports in .reviews/<branch>/ui-audit-N).
+
 .EXAMPLE
   pwsh -NoProfile -File scripts/review.ps1 -Plan docs/plans/2026-12-01-supabase-store.md
+
+.EXAMPLE
+  # whole-product UI audit (not a diff review), against a dev server that is already running
+  pwsh -NoProfile -File scripts/review.ps1 -UiAudit -BaseUrl http://localhost:3000
 
 .EXAMPLE
   # retry only Codex in the existing round 1
@@ -25,7 +36,12 @@ param(
     [string]$Reviewers = "both",
     [string]$CodexModel = $env:CODEX_REVIEW_MODEL,  # empty = model from ~/.codex/config.toml
     [string]$AgyModel = $(if ($env:AGY_REVIEW_MODEL) { $env:AGY_REVIEW_MODEL } else { "gemini-4-neon-high" }),
-    [int]$TimeoutMinutes = 25
+    [int]$TimeoutMinutes = 25,
+    [ValidateSet("auto", "on", "off")]
+    [string]$Ui = "auto",  # auto = on when the diff touches UI files
+    [string]$BaseUrl = "",  # a running app to screenshot; empty = start `next dev` on -UiPort
+    [int]$UiPort = 3199,
+    [switch]$UiAudit  # audit the whole product's UI instead of reviewing the diff
 )
 
 $ErrorActionPreference = "Stop"
@@ -86,18 +102,57 @@ $hasTrackedChanges = $LASTEXITCODE -ne 0
 & git diff --quiet --no-ext-diff $mergeBase -- package-lock.json
 $lockfileChanged = $LASTEXITCODE -ne 0
 $untracked = @(Get-Untracked)
-if (-not $hasTrackedChanges -and $untracked.Count -eq 0) {
+if (-not $UiAudit -and -not $hasTrackedChanges -and $untracked.Count -eq 0) {
     Write-Host "Nothing to review: no changes since $Base ($($mergeBase.Substring(0, 10)))."
     exit 0
 }
+
+# --- does the change touch the UI? ------------------------------------------
+$changedFiles = @(Invoke-Git diff --name-only $mergeBase) + $untracked
+$uiPattern = '^(src/(app|components|content)/|public/)|\.css$|^src/lib/(i18n|fonts)\.ts$'
+$uiFiles = @($changedFiles | Where-Object { $_ -match $uiPattern -and $_ -notmatch '^src/app/api/' })
+$uiOn = $UiAudit -or $Ui -eq "on" -or ($Ui -eq "auto" -and $uiFiles.Count -gt 0)
 
 # --- output folder --------------------------------------------------------
 $branch = (Invoke-Git rev-parse --abbrev-ref HEAD).Trim()
 $slug = $branch -replace '[^A-Za-z0-9._-]', '-'
 $root = Join-Path $repo ".reviews/$slug"
-if ($Round -le 0) { $Round = 1; while (Test-Path (Join-Path $root "round-$Round")) { $Round++ } }
-$dir = Join-Path $root "round-$Round"
+$prefix = if ($UiAudit) { "ui-audit" } else { "round" }
+if ($Round -le 0) { $Round = 1; while (Test-Path (Join-Path $root "$prefix-$Round")) { $Round++ } }
+$dir = Join-Path $root "$prefix-$Round"
 New-Item -ItemType Directory -Force $dir | Out-Null
+
+# --- screenshots + layout checks (before the diff snapshot: `next dev` may rewrite generated files) ---
+$uiDir = Join-Path $dir "ui"
+$uiStatus = $null
+if ($uiOn) {
+    $server = $null
+    $url = $BaseUrl
+    try {
+        if (-not $url) {
+            $url = "http://localhost:$UiPort"
+            Write-Host "UI review: starting next dev on port $UiPort ..."
+            $server = Start-Process -FilePath "npx" -ArgumentList @("next", "dev", "-p", "$UiPort") -PassThru -WindowStyle Hidden `
+                -RedirectStandardOutput (Join-Path $dir "ui-server.log") -RedirectStandardError (Join-Path $dir "ui-server.err.log")
+            $deadline = (Get-Date).AddMinutes(3)
+            do {
+                Start-Sleep -Seconds 2
+                try { $ok = (Invoke-WebRequest "$url/api/v1/health" -UseBasicParsing -TimeoutSec 5).StatusCode -eq 200 } catch { $ok = $false }
+            } until ($ok -or (Get-Date) -gt $deadline -or $server.HasExited)
+            if (-not $ok) { throw "next dev did not come up on $url (see ui-server*.log in $(Get-RelPath $dir))." }
+        }
+        Write-Host "UI review: capturing screenshots from $url ..."
+        Remove-Item -LiteralPath $uiDir -Recurse -Force -ErrorAction SilentlyContinue
+        & node scripts/ui/snapshots.mjs $url $uiDir *> (Join-Path $dir "ui-snapshots.log")
+        # snapshots.mjs exits 1 when its checks found problems; that is a finding for reviewers, not a failure.
+        if ($LASTEXITCODE -gt 1 -or -not (Test-Path (Join-Path $uiDir "checks.md"))) {
+            throw "scripts/ui/snapshots.mjs failed (see ui-snapshots.log in $(Get-RelPath $dir))."
+        }
+        $uiStatus = (Get-Content -LiteralPath (Join-Path $uiDir "checks.md") -Encoding utf8 | Select-Object -Skip 2 -First 1)
+    } finally {
+        if ($server -and -not $server.HasExited) { & taskkill /PID $server.Id /T /F *> $null }
+    }
+}
 
 # --- snapshot the change (git writes the files itself, so zh/ja/ko text is never re-encoded) ---
 $patch = Join-Path $dir "diff.patch"
@@ -118,8 +173,18 @@ foreach ($f in $untracked) { $inputParts += "$f=" + (Get-FileHash -LiteralPath $
 if ($Plan) { $inputParts += "plan=" + (Get-FileHash -LiteralPath $Plan).Hash }
 $inputId = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($inputParts -join "`n"))).Substring(0, 12).ToLower()
 
-$prompt = Get-Content -Raw -Encoding utf8 (Join-Path $repo "scripts/review/prompt.md")
+$uiText = if ($uiOn) {
+    (Get-Content -Raw -Encoding utf8 (Join-Path $repo "scripts/review/ui-checklist.md")).
+        Replace("{{SNAPSHOTS}}", (Get-RelPath $uiDir) + "/").
+        Replace("{{CHECKS}}", (Get-RelPath (Join-Path $uiDir "checks.md")))
+} else {
+    "## UI & visual design review`n`nThis change touches no page, component, stylesheet or copy file; skip UI review."
+}
+$promptName = if ($UiAudit) { "ui-audit.md" } else { "prompt.md" }
+$prompt = Get-Content -Raw -Encoding utf8 (Join-Path $repo "scripts/review/$promptName")
 $vars = [ordered]@{
+    "{{UI}}"         = $uiText
+    "{{CHECKLIST}}"  = $uiText
     "{{BRANCH}}"     = $branch
     "{{BASE}}"       = $Base
     "{{MERGE_BASE}}" = $mergeBase.Substring(0, 10)
@@ -135,7 +200,8 @@ $promptFile = Join-Path $dir "prompt.md"
 Set-Content -LiteralPath $promptFile -Value $prompt -Encoding utf8
 
 # Short single-line instruction; the full brief is in the file (avoids shell quoting of a long prompt).
-$instruction = "Read the file '$(Get-RelPath $promptFile)' in this repository and follow it exactly: it is your complete code-review brief. Stay read-only. Your final message must be the review report in the format it specifies."
+$instruction = "Read the file '$(Get-RelPath $promptFile)' in this repository and follow it exactly: it is your complete review brief. Stay read-only. Your final message must be the review report in the format it specifies." +
+    $(if ($uiOn) { " It asks you to look at screenshots (PNG files): open them with your image-viewing or file-reading tool." } else { "" })
 
 # --- run reviewers in parallel -------------------------------------------
 foreach ($n in $names) {
@@ -212,7 +278,8 @@ foreach ($j in $jobs) {
 }
 
 # summary.md covers every reviewer that has run in this round, including earlier invocations.
-$summary = @("# Review round $Round", "", "- Branch: $branch vs $Base ($($mergeBase.Substring(0, 10)))", "- Plan: $planText", "- Input: $inputId", "")
+$summary = @("# $(if ($UiAudit) { 'UI audit' } else { 'Review round' }) $Round", "", "- Branch: $branch vs $Base ($($mergeBase.Substring(0, 10)))", "- Plan: $planText", "- Input: $inputId",
+    "- UI review: $(if ($uiOn) { "on ($uiStatus) -> $(Get-RelPath $uiDir)/" } else { 'off (no UI files changed)' })", "")
 foreach ($n in "codex", "agy") {
     $s = Join-Path $dir "$n.status"
     if (-not (Test-Path -LiteralPath $s)) { continue }

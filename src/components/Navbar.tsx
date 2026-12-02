@@ -3,140 +3,83 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useLocale } from "./LocaleProvider";
-import { LOCALE_LABELS } from "@/lib/i18n";
-import { Locale } from "@/lib/types";
+import { LanguageMenu } from "./LanguageMenu";
+import { MobileNav, type NavItem } from "./MobileNav";
 import {
-  HREFLANG,
   isMarketingPath,
   localizedPath,
   routeLocaleFromPathname,
   stripLocalePrefix,
 } from "@/lib/seo/locales";
-import { SITE_NAME } from "@/lib/seo/site";
+import { SIGN_IN_LINK_ENABLED, SITE_NAME } from "@/lib/seo/site";
 
-const LOCALES: Locale[] = ["en", "zh", "ja", "ko"];
+const INTAKE_DEMO_PATH = "/intake/kumo-atelier";
 
+/**
+ * GroomShield's header for the marketing site, the demo desk and the account pages.
+ * The pet-owner intake has its own salon-branded shell (src/app/(salon)/layout.tsx).
+ */
 export function Navbar() {
   const pathname = usePathname();
-  const { locale, setLocale, t } = useLocale();
-
-  const isClientIntake = pathname.startsWith("/intake/");
-
-  // Audience Separation: Pet parents visiting a salon's intake link see a clean,
-  // white-labeled salon header—never GroomShield's B2B sales nav or Groomer Desk.
-  if (isClientIntake) {
-    return (
-      <header className="site-header">
-        <div className="container-narrow site-header-inner">
-          <div className="brand-mark">
-            <span className="brand-emblem">K</span>
-            <div>
-              <div className="brand-name" style={{ fontSize: "1.2rem", lineHeight: 1.1 }}>
-                Kumo Pet Atelier
-              </div>
-              <div style={{ fontSize: "0.74rem", color: "var(--ink-muted)" }}>
-                Cambie Village · Vancouver, BC
-              </div>
-            </div>
-          </div>
-
-          <div className="locale-switcher" role="group" aria-label="Language switcher">
-            {LOCALES.map((code) => (
-              <button
-                key={code}
-                type="button"
-                id={`lang-btn-${code}`}
-                onClick={() => setLocale(code)}
-                className={`locale-btn${locale === code ? " active" : ""}`}
-              >
-                {LOCALE_LABELS[code]}
-              </button>
-            ))}
-          </div>
-        </div>
-      </header>
-    );
-  }
+  const { locale, t } = useLocale();
 
   // Marketing pages have one URL per language; the app pages switch language in place.
   const unprefixed = stripLocalePrefix(pathname);
   const onMarketing = isMarketingPath(unprefixed) && routeLocaleFromPathname(pathname) !== null;
 
-  // `match` is the unprefixed path a link is active for (prefix match except for "/").
-  const links = [
+  // `match` is the unprefixed path a link is current for (prefix match except for "/").
+  const links: NavItem[] = [
     { href: localizedPath(locale, "/"), match: "/", label: t.nav.overview },
-    { href: "/intake/kumo-atelier", match: "/intake", label: t.nav.intakeDemo },
     { href: "/demo", match: "/demo", label: t.nav.dashboard },
     { href: localizedPath(locale, "/templates"), match: "/templates", label: t.nav.templates },
-    {
-      href: localizedPath(locale, "/waiver-generator"),
-      match: "/waiver-generator",
-      label: t.nav.waiverTool,
-    },
-  ];
+    { href: localizedPath(locale, "/waiver-generator"), match: "/waiver-generator", label: t.nav.waiverTool },
+  ].map(({ match, ...item }) => ({
+    ...item,
+    current: match === "/" ? unprefixed === "/" : unprefixed.startsWith(match),
+  }));
+
+  // Static link only when accounts are open: the navbar never calls /api/v1/me.
+  const signIn = SIGN_IN_LINK_ENABLED ? { href: "/login", label: t.nav.signIn } : null;
+  const cta = { href: INTAKE_DEMO_PATH, label: t.nav.tryIntake };
 
   return (
     <header className="site-header">
       <div className="container site-header-inner">
         <Link href={localizedPath(locale, "/")} className="brand-mark" id="nav-brand">
-          <span className="brand-emblem">G</span>
+          <span className="brand-emblem" aria-hidden="true">
+            G
+          </span>
           <span className="brand-name">{SITE_NAME}</span>
         </Link>
 
-        <nav className="nav-links" aria-label="Main navigation">
-          {links.map((item) => {
-            const isActive =
-              item.match === "/" ? unprefixed === "/" : unprefixed.startsWith(item.match);
-            return (
+        <div className="header-desktop-only">
+          <nav className="nav-links" aria-label={t.nav.menu}>
+            {links.map((item) => (
               <Link
-                key={item.match}
+                key={item.href}
                 href={item.href}
-                className={`nav-link${isActive ? " active" : ""}`}
+                className="nav-link"
+                aria-current={item.current ? "page" : undefined}
               >
                 {item.label}
               </Link>
-            );
-          })}
-        </nav>
+            ))}
+          </nav>
+        </div>
 
         <div className="header-controls">
-          <div className="locale-switcher" role="group" aria-label="Language switcher">
-            {LOCALES.map((code) =>
-              onMarketing ? (
-                <Link
-                  key={code}
-                  href={localizedPath(code, unprefixed)}
-                  hrefLang={HREFLANG[code]}
-                  id={`lang-btn-${code}`}
-                  onClick={() => setLocale(code)}
-                  className={`locale-btn${locale === code ? " active" : ""}`}
-                >
-                  {LOCALE_LABELS[code]}
-                </Link>
-              ) : (
-                <button
-                  key={code}
-                  type="button"
-                  id={`lang-btn-${code}`}
-                  onClick={() => setLocale(code)}
-                  className={`locale-btn${locale === code ? " active" : ""}`}
-                >
-                  {LOCALE_LABELS[code]}
-                </button>
-              )
+          <LanguageMenu mode={onMarketing ? "links" : "buttons"} unprefixed={unprefixed} />
+          <div className="header-desktop-only">
+            {signIn && (
+              <Link href={signIn.href} className="btn btn-quiet btn-sm" id="nav-sign-in">
+                {signIn.label}
+              </Link>
             )}
+            <Link href={cta.href} className="btn btn-primary btn-sm" id="nav-cta-intake">
+              {cta.label}
+            </Link>
           </div>
-          {/* Static link: the navbar never calls /api/v1/me; /login forwards a signed-in user. */}
-          <Link href="/login" className="btn btn-ghost btn-sm" id="nav-sign-in">
-            {t.nav.signIn}
-          </Link>
-          <Link
-            href="/intake/kumo-atelier"
-            className="btn btn-primary btn-sm"
-            id="nav-cta-intake"
-          >
-            {t.nav.tryIntake}
-          </Link>
+          <MobileNav links={links} signIn={signIn} cta={cta} />
         </div>
       </div>
     </header>

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { AlertCircle } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useLocale } from "@/components/LocaleProvider";
 import { postJson } from "@/components/auth/auth-api";
@@ -74,41 +75,46 @@ export default function ConfirmPage() {
   }
 
   return (
-    <section className="dash-shell">
-      <div className="container-narrow" style={{ maxWidth: 480, padding: "48px 20px" }}>
-        <div className="surface-card" style={{ padding: 28 }}>
-          <h1 className="section-title" style={{ fontSize: "1.5rem" }}>
-            {t.auth.confirmTitle}
-          </h1>
+    <section className="page-shell">
+      <div className="container-auth">
+        <div className="panel stack-6">
+          <div className="stack-2">
+            <h1 className="page-title">{t.auth.confirmTitle}</h1>
+            {(state === "ready" || state === "busy" || state === "error" || state === "rateLimited") && (
+              <p className="text-secondary">{t.auth.confirmBody}</p>
+            )}
+          </div>
           {(state === "ready" || state === "busy" || state === "error" || state === "rateLimited") && (
-            <>
-              <p style={{ color: "var(--ink-secondary)", marginTop: 8 }}>{t.auth.confirmBody}</p>
+            <div className="stack-3">
               {(state === "error" || state === "rateLimited") && (
-                <p className="inline-alert" role="alert" id="confirm-error" style={{ marginTop: 12 }}>
-                  {state === "rateLimited" ? t.auth.errorRateLimited : t.auth.errorGeneric}
+                <p className="notice notice-error" role="alert" id="confirm-error">
+                  <AlertCircle size={16} aria-hidden="true" />
+                  <span>{state === "rateLimited" ? t.auth.errorRateLimited : t.auth.errorGeneric}</span>
                 </p>
               )}
               <button
                 type="button"
                 id="confirm-continue"
-                className="btn btn-primary"
+                className="btn btn-primary btn-block"
                 disabled={state === "busy"}
                 onClick={confirm}
-                style={{ marginTop: 20, width: "100%" }}
               >
                 {t.auth.confirmButton}
               </button>
-            </>
+            </div>
           )}
           {state === "invalid" && (
-            <>
-              <p className="inline-alert" role="alert" id="confirm-error" style={{ marginTop: 12 }}>
-                {t.auth.errorInvalidLink}
+            <div className="stack-4">
+              <p className="notice notice-error" role="alert" id="confirm-error">
+                <AlertCircle size={16} aria-hidden="true" />
+                <span>{t.auth.errorInvalidLink}</span>
               </p>
-              <Link href="/login" className="btn btn-secondary" id="confirm-login-link" style={{ marginTop: 16 }}>
-                {t.nav.signIn}
-              </Link>
-            </>
+              <div>
+                <Link href="/login" className="btn btn-primary" id="confirm-login-link">
+                  {t.nav.signIn}
+                </Link>
+              </div>
+            </div>
           )}
         </div>
       </div>

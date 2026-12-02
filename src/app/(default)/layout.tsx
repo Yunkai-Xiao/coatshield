@@ -23,7 +23,7 @@ export default function DefaultRootLayout({
         <LocaleProvider>
           <Navbar />
           <main>{children}</main>
-          <SiteFooter locale="en" />
+          <SiteFooter />
         </LocaleProvider>
         {ANALYTICS_ENABLED && <VercelInsights />}
       </body>

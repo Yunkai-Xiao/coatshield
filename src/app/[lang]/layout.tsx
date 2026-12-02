@@ -33,7 +33,7 @@ export default async function LangRootLayout({ children, params }: LayoutProps<"
         <LocaleProvider>
           <Navbar />
           <main>{children}</main>
-          <SiteFooter locale={lang} />
+          <SiteFooter />
         </LocaleProvider>
         {ANALYTICS_ENABLED && <VercelInsights />}
       </body>

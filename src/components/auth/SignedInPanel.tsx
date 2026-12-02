@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { AlertCircle } from "lucide-react";
 import { useState } from "react";
 import { useLocale } from "@/components/LocaleProvider";
 import { postJson } from "./auth-api";
@@ -28,20 +29,23 @@ export function SignedInPanel({ email }: { email: string }) {
   }
 
   return (
-    <div className="surface-card" style={{ padding: 28 }} id="signed-in-panel">
-      <p style={{ fontSize: "0.88rem", color: "var(--ink-muted)" }}>
-        {t.auth.signedInAs} <strong id="signed-in-email">{email}</strong>
-      </p>
-      <h1 className="section-title" style={{ fontSize: "1.5rem", marginTop: 12 }} id="no-salon-title">
-        {t.auth.noSalonTitle}
-      </h1>
-      <p style={{ color: "var(--ink-secondary)", marginTop: 8 }}>{t.auth.noSalonBody}</p>
+    <div className="panel stack-6" id="signed-in-panel">
+      <div className="stack-2">
+        <h1 className="page-title" id="no-salon-title">
+          {t.auth.noSalonTitle}
+        </h1>
+        <p className="text-secondary">{t.auth.noSalonBody}</p>
+        <p className="text-sm text-muted">
+          {t.auth.signedInAs} <strong id="signed-in-email">{email}</strong>
+        </p>
+      </div>
       {failed && (
-        <p className="inline-alert" role="alert" style={{ marginTop: 12 }}>
-          {t.auth.errorGeneric}
+        <p className="notice notice-error" role="alert">
+          <AlertCircle size={16} aria-hidden="true" />
+          <span>{t.auth.errorGeneric}</span>
         </p>
       )}
-      <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 20 }}>
+      <div className="cluster">
         <Link href="/demo" className="btn btn-primary" id="signed-in-open-demo">
           {t.auth.tryDemo}
         </Link>
