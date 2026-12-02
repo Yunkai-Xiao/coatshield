@@ -3,7 +3,7 @@
 //
 // The scope is the tenant key. Today it is the demo sandbox (the visitor's cookie); Phase 4 adds
 // a salon id. Callers never construct a scope by hand outside the session module and tests.
-import type { IntakeRecord, IntakeStatus, SalonConfig } from "@/lib/types";
+import type { IntakeRecord, IntakeStatus, SalonConfig, VaccineRecord } from "@/lib/types";
 import type { SalonPolicyUpdate } from "@/shared/schemas/salon";
 
 /** Reading needs no sandbox: `null` sees only the shared seed data. */
@@ -21,11 +21,42 @@ export interface IntakePatch {
   internalGroomerNote?: string;
 }
 
+/** A vaccine record as the server read it (F1). Never the document image, never owner data. */
+export interface VaccineVerification {
+  id: string;
+  issuedAt: string;
+  expiresAt: string;
+  result: Pick<
+    VaccineRecord,
+    "clinicName" | "rabiesExpiry" | "dhppExpiry" | "bordetellaExpiry" | "confidence" | "providerUsed"
+  >;
+}
+
+export interface VaccineVerificationRepo {
+  /** Stores it in this scope; the scope keeps only its newest MAX_VERIFICATIONS_PER_SANDBOX. */
+  issue(scope: WriteScope, verification: VaccineVerification): Promise<void>;
+  /**
+   * The verification, or null when it is unknown, expired at `now`, already used, or belongs to
+   * another scope or salon.
+   */
+  find(scope: ReadScope, id: string, now: Date): Promise<VaccineVerification | null>;
+}
+
+export interface AddIntakeOptions {
+  /**
+   * Marks this verification used and saves the record in one atomic step. If it cannot be used
+   * (see `VaccineVerificationRepo.find`), throws `vaccineVerificationUnavailable()` and saves nothing.
+   */
+  consumeVerificationId?: string;
+  /** The time the verification's expiry is checked against (required with the id). */
+  now?: Date;
+}
+
 export interface IntakeRepo {
   /** Newest first. */
   list(scope: ReadScope): Promise<IntakeRecord[]>;
   exists(scope: ReadScope, id: string): Promise<boolean>;
-  add(scope: WriteScope, record: IntakeRecord): Promise<IntakeRecord>;
+  add(scope: WriteScope, record: IntakeRecord, options?: AddIntakeOptions): Promise<IntakeRecord>;
   /** `null` when the id is not visible in this scope. */
   update(scope: WriteScope, id: string, patch: IntakePatch): Promise<IntakeRecord | null>;
   /** `false` when the id is not visible in this scope. */
@@ -41,6 +72,7 @@ export interface SalonRepo {
 export interface Repos {
   intakes: IntakeRepo;
   salons: SalonRepo;
+  vaccineVerifications: VaccineVerificationRepo;
 }
 
 /** A signed-in person: the identity provider's user id and their lower-cased email. */

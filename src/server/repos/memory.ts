@@ -2,13 +2,23 @@
 // Same visible behaviour as the JSON store for the repo contract; no caps, no TTL, no files.
 import type { IntakeRecord, SalonConfig } from "@/lib/types";
 import { pickPolicyFields, type SalonPolicyUpdate } from "@/shared/schemas/salon";
-import type { AccountRepo, IntakePatch, ReadScope, Repos, UserRecord } from "./types";
+import { MAX_VERIFICATIONS_PER_SANDBOX } from "../demo/limits";
+import { vaccineVerificationUnavailable } from "../errors";
+import type {
+  AccountRepo,
+  IntakePatch,
+  ReadScope,
+  Repos,
+  UserRecord,
+  VaccineVerification,
+} from "./types";
 
 interface MemorySandbox {
   intakes: IntakeRecord[];
   salon: SalonPolicyUpdate;
   patches: Map<string, IntakePatch>;
   deleted: Set<string>;
+  verifications: (VaccineVerification & { consumedBy?: string })[];
 }
 
 const copy = <T>(value: T): T => structuredClone(value);
@@ -29,7 +39,7 @@ export function createMemoryRepos(init: {
   const sandboxFor = (sandboxId: string): MemorySandbox => {
     let sandbox = sandboxes.get(sandboxId);
     if (!sandbox) {
-      sandbox = { intakes: [], salon: {}, patches: new Map(), deleted: new Set() };
+      sandbox = { intakes: [], salon: {}, patches: new Map(), deleted: new Set(), verifications: [] };
       sandboxes.set(sandboxId, sandbox);
     }
     return sandbox;
@@ -46,6 +56,12 @@ export function createMemoryRepos(init: {
     );
   };
 
+  const usableVerification = (sandboxId: string | null, id: string, now: Date) => {
+    const sandbox = sandboxId ? sandboxes.get(sandboxId) : undefined;
+    const v = sandbox?.verifications.find((x) => x.id === id);
+    return v && !v.consumedBy && Date.parse(v.expiresAt) > now.getTime() ? v : null;
+  };
+
   const isVisibleSeed = (sandboxId: string, id: string) =>
     seeds.some((seed) => seed.id === id) && !sandboxes.get(sandboxId)?.deleted.has(id);
 
@@ -58,7 +74,12 @@ export function createMemoryRepos(init: {
     intakes: {
       list: async (scope) => view(scope),
       exists: async (scope, id) => view(scope).some((intake) => intake.id === id),
-      add: async (scope, record) => {
+      add: async (scope, record, options) => {
+        if (options?.consumeVerificationId) {
+          const v = usableVerification(scope.sandboxId, options.consumeVerificationId, options.now ?? new Date());
+          if (!v) throw vaccineVerificationUnavailable();
+          v.consumedBy = record.id;
+        }
         const sandbox = sandboxFor(scope.sandboxId);
         sandbox.intakes = [copy(record), ...sandbox.intakes];
         return copy(record);
@@ -90,6 +111,21 @@ export function createMemoryRepos(init: {
         const sandbox = sandboxFor(scope.sandboxId);
         sandbox.salon = { ...sandbox.salon, ...pickPolicyFields(patch) };
         return salonView(scope);
+      },
+    },
+    vaccineVerifications: {
+      issue: async (scope, verification) => {
+        const sandbox = sandboxFor(scope.sandboxId);
+        sandbox.verifications = [copy(verification), ...sandbox.verifications].slice(
+          0,
+          MAX_VERIFICATIONS_PER_SANDBOX
+        );
+      },
+      find: async (scope, id, now) => {
+        const v = usableVerification(scope.sandboxId, id, now);
+        if (!v) return null;
+        const { id: vid, issuedAt, expiresAt, result } = v;
+        return copy({ id: vid, issuedAt, expiresAt, result });
       },
     },
   };

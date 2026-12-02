@@ -3,6 +3,8 @@
 // No server-only import: the seed script and the tests import this file outside Next.
 import type { IntakeRecord, SalonConfig } from "@/lib/types";
 import { DEMO_SIGNATURES } from "@/lib/waiver-template";
+import { buildAgreement } from "@/shared/agreement";
+import { sealAgreement } from "../agreement";
 
 /** The demo salon's fixed row id in Postgres (app.salons.id). */
 export const DEMO_SALON_ID = "00000000-0000-4000-8000-000000000001";
@@ -22,7 +24,7 @@ export const DEMO_SALON: SalonConfig = {
   languages: ["en", "zh", "ja", "ko"],
 };
 
-export const DEMO_SEED_INTAKES: IntakeRecord[] = [
+const SEED_LITERALS: IntakeRecord[] = [
   {
     id: "cs-101",
     salonSlug: "kumo-atelier",
@@ -270,3 +272,27 @@ export const DEMO_SEED_INTAKES: IntakeRecord[] = [
     },
   },
 ];
+
+/**
+ * The sample cards as a new card would be stored: with the agreement the demo salon's default
+ * terms produce for each (A2), and their vaccine dates marked as checked when the card was made.
+ * Their signatures stay drawn images.
+ */
+export const DEMO_SEED_INTAKES: IntakeRecord[] = SEED_LITERALS.map((seed) => ({
+  ...seed,
+  vaccine: { ...seed.vaccine, verifiedAt: new Date(seed.createdAt).toISOString() },
+  waiver: {
+    ...seed.waiver,
+    ...sealAgreement(
+      buildAgreement({
+        salon: DEMO_SALON,
+        locale: seed.clientLocale,
+        petName: seed.petName,
+        petBreedEn: seed.petBreed,
+        ownerName: seed.ownerName,
+        isSenior: seed.temperament.isSenior,
+        petAgeYears: seed.petAgeYears,
+      })
+    ),
+  },
+}));

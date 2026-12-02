@@ -690,6 +690,11 @@
   overflow-wrap: anywhere;
 }
 
+/* A date that has passed; the text also says "(expired)", never colour alone. */
+.meta-grid dd.is-expired {
+  color: var(--rust);
+}
+
 .check-list,
 .flag-list {
   display: flex;
@@ -817,6 +822,27 @@
   border-radius: var(--radius-sm);
   border: 1px solid var(--border-hairline);
   background: var(--bg-surface);
+}
+
+/* A typed signature: the stored signer name in a script face (intake pad, receipt, desk). */
+.sig-typed {
+  display: flex;
+  align-items: center;
+  min-height: 84px;
+  padding: 0 var(--space-5);
+  border-radius: var(--radius-sm);
+  border: 1px dashed var(--border-strong);
+  background: var(--bg-surface);
+  font-family: Georgia, "Times New Roman", cursive, serif;
+  font-style: italic;
+  font-size: var(--text-page);
+  color: var(--ink-primary);
+  overflow-wrap: anywhere;
+}
+
+.sig-typed.is-empty {
+  color: var(--ink-muted);
+  font-size: var(--text-body);
 }
 
 .page-loading {

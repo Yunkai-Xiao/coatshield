@@ -11,7 +11,7 @@ import {
   sandboxKey,
   type IntakeDataRow,
 } from "@/server/repos/postgres/mapping";
-import { makeIntakeRecord, TEST_SALON } from "../../helpers/fixtures";
+import { makeIntakeRecord, makeSealedIntakeRecord, TEST_SALON } from "../../helpers/fixtures";
 
 /** What the driver hands back: jsonb parsed afresh, timestamptz as a new Date. */
 function fakeRowFrom(row: IntakeDataRow): IntakeDataRow {
@@ -29,6 +29,15 @@ describe("intake mapping", () => {
     expect(roundTrip(record)).toEqual(record);
     const withNote = makeIntakeRecord({ internalGroomerNote: "Quiet room" });
     expect(roundTrip(withNote)).toEqual(withNote);
+  });
+
+  test("U26 a sealed record round-trips exactly; an old-shaped one gains no keys", () => {
+    const sealed = makeSealedIntakeRecord({ waiver: { ...makeIntakeRecord().waiver, signatureMethod: "typed", signatureDataUrl: "" } });
+    expect(roundTrip(sealed)).toEqual(sealed);
+    const old = makeIntakeRecord();
+    const back = roundTrip(old);
+    expect(Object.keys(back.waiver).sort()).toEqual(Object.keys(old.waiver).sort());
+    expect(Object.keys(back.vaccine).sort()).toEqual(Object.keys(old.vaccine).sort());
   });
 
   test("every seed round-trips, with createdAt in UTC form", () => {

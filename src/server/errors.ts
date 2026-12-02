@@ -32,6 +32,21 @@ export const serviceUnavailable = () =>
 export const sessionExpired = () =>
   new HttpError(409, "session_expired", "The demo session expired. Please try again.");
 
+/**
+ * The agreement the page showed is not the one the server builds for this submission (the salon's
+ * terms or the agreement version changed). Nothing was saved; the owner reads and signs again.
+ */
+export const agreementChanged = () =>
+  new HttpError(409, "agreement_changed", "The agreement has changed. Read and sign it again.");
+
+/** The referenced vaccine verification is unknown, expired, used, or not this visitor's. */
+export const vaccineVerificationUnavailable = () =>
+  new HttpError(
+    409,
+    "vaccine_verification_unavailable",
+    "The vaccine check is no longer valid. Verify the record again."
+  );
+
 /** No valid session (the desk API, 4a-2). */
 export const unauthorized = () => new HttpError(401, "unauthorized", "Sign in required");
 

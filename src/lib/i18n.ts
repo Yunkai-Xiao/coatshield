@@ -261,6 +261,8 @@ export interface UIStrings {
     vaccineDhpp: string;
     vaccineBordetella: string;
     vaccineVerified: string;
+    vaccineExpiredNote: string;
+    errVaccineExpired: string;
     /** Step 4. `{salon}` in the agreement title. */
     agreementTitle: string;
     showFullText: string;
@@ -270,18 +272,26 @@ export interface UIStrings {
     errPetName: string;
     errClauses: string;
     errSignature: string;
+    errAgreementChanged: string;
+    agreementUpdated: string;
+    agreementOutdated: string;
+    reload: string;
     /** Signature pad. */
     sigMethod: string;
     sigDraw: string;
     sigType: string;
     sigSigned: string;
     sigPlaceholder: string;
-    sigTypeLabel: string;
-    sigPreview: string;
+    /** Type mode: the typed signature is the owner-name field (A2). */
+    sigTypedEmpty: string;
+    sigTypedHelp: string;
+    sigTypedCaption: string;
     sigLegal: string;
     /** Success screen. `{name}`, `{date}`, `{pet}`, `{breed}`. */
     receiptTitle: string;
     receiptSignedBy: string;
+    /** `{version}`, `{ref}` (first 12 hex characters of the agreement's SHA-256). */
+    receiptVersion: string;
     petAndBreed: string;
     altSignature: string;
     viewSigned: string;
@@ -354,6 +364,13 @@ export interface UIStrings {
     noMedical: string;
     vaxVerified: string;
     vaxExpiring: string;
+    vaxExpired: string;
+    vaxExpiredNote: string;
+    /** `{date}`. */
+    vaxCheckedOn: string;
+    vaxLegacy: string;
+    /** `{date}`: a vaccine date that has passed. */
+    dateExpired: string;
     vaxMissing: string;
     vaxMissingNote: string;
     vaxClinic: string;
@@ -370,6 +387,14 @@ export interface UIStrings {
     printSigned: string;
     photoAlt: string;
     signatureAlt: string;
+    typedSignature: string;
+    signedIn: string;
+    agreementVersion: string;
+    agreementRef: string;
+    signedDocLegacy: string;
+    signedDocMismatch: string;
+    /** `{language}`. */
+    signedDocLanguage: string;
     qrAlt: string;
     policiesTitle: string;
     fieldSalonName: string;
@@ -659,6 +684,8 @@ export const UI: Record<Locale, UIStrings> = {
       vaccineDhpp: "DHPP / core expiry",
       vaccineBordetella: "Bordetella expiry",
       vaccineVerified: "Verified ({percent}%)",
+      vaccineExpiredNote: "At least one vaccine date has passed. You can still send this check-in; the salon may ask for an updated record.",
+      errVaccineExpired: "Your vaccine check is no longer valid. Please add the record again, or skip this step.",
       agreementTitle: "{salon} care and waiver agreement",
       showFullText: "Show full text",
       showLess: "Show less",
@@ -667,16 +694,22 @@ export const UI: Record<Locale, UIStrings> = {
       errPetName: "Please enter your pet's name.",
       errClauses: "Please tick each agreement box above before signing.",
       errSignature: "Please sign in the box above, by drawing or by typing your name.",
+      errAgreementChanged: "The salon updated its agreement while you were reading. Please read it again, tick the boxes and sign.",
+      agreementUpdated: "The agreement text changed. Please read it, tick the boxes and sign again.",
+      agreementOutdated: "This page is out of date. Reload it to see the salon's current agreement.",
+      reload: "Reload",
       sigMethod: "Signature method",
       sigDraw: "Draw",
       sigType: "Type",
       sigSigned: "Signed",
       sigPlaceholder: "Sign here with your finger or mouse",
-      sigTypeLabel: "Your full name",
-      sigPreview: "Signature preview",
+      sigTypedEmpty: "Enter your full name above to sign",
+      sigTypedHelp: "Your typed signature is the full name entered above.",
+      sigTypedCaption: "Typed signature",
       sigLegal: "Your electronic signature is timestamped and saved with this agreement.",
       receiptTitle: "Your signed agreement",
       receiptSignedBy: "Signed by {name} on {date}",
+      receiptVersion: "Agreement version {version}, reference {ref}",
       petAndBreed: "{pet}, {breed}",
       altSignature: "Your signature",
       viewSigned: "View signed agreement",
@@ -746,6 +779,11 @@ export const UI: Record<Locale, UIStrings> = {
       noMedical: "No medical issues reported.",
       vaxVerified: "Verified",
       vaxExpiring: "Expiring soon",
+      vaxExpired: "Expired",
+      vaxExpiredNote: "A vaccine date has passed. Ask for an updated record before the groom.",
+      vaxCheckedOn: "Checked by the server on {date}",
+      vaxLegacy: "Recorded before server-bound checks. Confirm the dates on the paper record.",
+      dateExpired: "{date} (expired)",
       vaxMissing: "Missing",
       vaxMissingNote: "Paper proof expected at drop-off.",
       vaxClinic: "Clinic",
@@ -762,6 +800,13 @@ export const UI: Record<Locale, UIStrings> = {
       printSigned: "Print",
       photoAlt: "Coat photo of {name}",
       signatureAlt: "Owner's signature",
+      typedSignature: "Typed signature",
+      signedIn: "Signed in",
+      agreementVersion: "Agreement version",
+      agreementRef: "Reference",
+      signedDocLegacy: "This card was signed before GroomShield stored agreement texts. The text below is rebuilt from the salon's current policies and may differ from what the owner saw.",
+      signedDocMismatch: "The stored agreement does not match its reference. Do not rely on this copy.",
+      signedDocLanguage: "Shown as signed, in {language}.",
       qrAlt: "QR code for the intake link",
       policiesTitle: "Salon policies",
       fieldSalonName: "Salon name",
@@ -1037,6 +1082,8 @@ export const UI: Record<Locale, UIStrings> = {
       vaccineDhpp: "DHPP / 核心疫苗到期日",
       vaccineBordetella: "犬窝咳疫苗到期日",
       vaccineVerified: "已核验（{percent}%）",
+      vaccineExpiredNote: "至少有一项疫苗已过期。您仍可提交本次登记，门店可能会请您提供更新后的疫苗记录。",
+      errVaccineExpired: "您的疫苗核验已失效，请重新添加疫苗记录，或跳过此步骤。",
       agreementTitle: "{salon} 美容服务与开结护理协议",
       showFullText: "展开全文",
       showLess: "收起",
@@ -1045,16 +1092,22 @@ export const UI: Record<Locale, UIStrings> = {
       errPetName: "请填写宠物的名字。",
       errClauses: "请先勾选上方每一项协议条款。",
       errSignature: "请在上方签名框中手写签名，或输入姓名生成签名。",
+      errAgreementChanged: "您阅读期间门店更新了协议内容。请重新阅读、勾选并签名。",
+      agreementUpdated: "协议内容已变更，请阅读后重新勾选并签名。",
+      agreementOutdated: "此页面已过时，请刷新以查看门店最新的协议。",
+      reload: "刷新",
       sigMethod: "签名方式",
       sigDraw: "手写",
       sigType: "输入姓名",
       sigSigned: "已签字",
       sigPlaceholder: "请在此处用手指或鼠标签名",
-      sigTypeLabel: "您的全名",
-      sigPreview: "签名预览",
+      sigTypedEmpty: "请先在上方填写全名以完成签名",
+      sigTypedHelp: "输入式签名即为您在上方填写的全名。",
+      sigTypedCaption: "输入式签名",
       sigLegal: "电子签名提交后将附上时间戳，并与本协议一同保存。",
       receiptTitle: "您已签署的协议",
       receiptSignedBy: "签署人：{name}，{date}",
+      receiptVersion: "协议版本 {version}，参考编号 {ref}",
       petAndBreed: "{pet}，{breed}",
       altSignature: "您的签名",
       viewSigned: "查看已签署协议",
@@ -1124,6 +1177,11 @@ export const UI: Record<Locale, UIStrings> = {
       noMedical: "未报告健康问题。",
       vaxVerified: "已核验",
       vaxExpiring: "即将到期",
+      vaxExpired: "已过期",
+      vaxExpiredNote: "有疫苗已过期。美容前请向宠主索取更新后的记录。",
+      vaxCheckedOn: "系统于 {date} 核验",
+      vaxLegacy: "此记录早于系统核验功能，请对照纸质记录确认日期。",
+      dateExpired: "{date}（已过期）",
       vaxMissing: "未提供",
       vaxMissingNote: "到店时需出示纸质证明。",
       vaxClinic: "诊所",
@@ -1140,6 +1198,13 @@ export const UI: Record<Locale, UIStrings> = {
       printSigned: "打印",
       photoAlt: "{name} 的毛况照片",
       signatureAlt: "宠主签名",
+      typedSignature: "输入式签名",
+      signedIn: "签署语言",
+      agreementVersion: "协议版本",
+      agreementRef: "参考编号",
+      signedDocLegacy: "此卡片签署于 GroomShield 保存协议原文之前。以下文本根据门店当前政策重建，可能与宠主当时看到的内容不同。",
+      signedDocMismatch: "已保存的协议与其参考编号不符，请勿依赖此副本。",
+      signedDocLanguage: "按签署时的语言（{language}）显示。",
       qrAlt: "预检链接二维码",
       policiesTitle: "门店条款",
       fieldSalonName: "门店名称",
@@ -1414,6 +1479,8 @@ export const UI: Record<Locale, UIStrings> = {
       vaccineDhpp: "混合ワクチン（DHPP）期限",
       vaccineBordetella: "ケンネルコフ（ボルデテラ）期限",
       vaccineVerified: "確認済み（{percent}%）",
+      vaccineExpiredNote: "期限切れのワクチンがあります。このままチェックインを送信できますが、サロンから最新の証明書をお願いする場合があります。",
+      errVaccineExpired: "ワクチンの確認が無効になりました。もう一度証明書を追加するか、このステップをスキップしてください。",
       agreementTitle: "{salon} 施術・毛玉・キャンセル規約",
       showFullText: "全文を表示",
       showLess: "折りたたむ",
@@ -1422,16 +1489,22 @@ export const UI: Record<Locale, UIStrings> = {
       errPetName: "ペットのお名前を入力してください。",
       errClauses: "上の同意項目すべてにチェックを入れてください。",
       errSignature: "上の枠に手書きするか、お名前を入力して署名してください。",
+      errAgreementChanged: "ご確認中にサロンが同意書を更新しました。もう一度お読みいただき、チェックを入れて署名してください。",
+      agreementUpdated: "同意書の内容が変わりました。お読みのうえ、もう一度チェックと署名をお願いします。",
+      agreementOutdated: "このページは最新ではありません。再読み込みしてサロンの最新の同意書をご確認ください。",
+      reload: "再読み込み",
       sigMethod: "署名方法",
       sigDraw: "手書き",
       sigType: "名前入力",
       sigSigned: "署名済み",
       sigPlaceholder: "ここに指またはマウスで署名してください",
-      sigTypeLabel: "お名前（フルネーム）",
-      sigPreview: "署名のプレビュー",
+      sigTypedEmpty: "署名するには上にフルネームを入力してください",
+      sigTypedHelp: "入力による署名は、上に入力されたフルネームです。",
+      sigTypedCaption: "入力による署名",
       sigLegal: "電子署名には日時が記録され、この同意書と一緒に保存されます。",
       receiptTitle: "署名済みの同意書",
       receiptSignedBy: "{name} さまが {date} に署名",
+      receiptVersion: "同意書バージョン {version}、参照番号 {ref}",
       petAndBreed: "{pet}（{breed}）",
       altSignature: "ご署名",
       viewSigned: "同意書を見る",
@@ -1501,6 +1574,11 @@ export const UI: Record<Locale, UIStrings> = {
       noMedical: "健康上の申告はありません。",
       vaxVerified: "確認済み",
       vaxExpiring: "期限間近",
+      vaxExpired: "期限切れ",
+      vaxExpiredNote: "期限切れのワクチンがあります。施術前に最新の証明書をご依頼ください。",
+      vaxCheckedOn: "{date} にサーバーで確認",
+      vaxLegacy: "サーバー確認の導入前に記録されました。紙の証明書で日付をご確認ください。",
+      dateExpired: "{date}（期限切れ）",
       vaxMissing: "未提出",
       vaxMissingNote: "ご来店時に紙の証明書を確認します。",
       vaxClinic: "動物病院",
@@ -1517,6 +1595,13 @@ export const UI: Record<Locale, UIStrings> = {
       printSigned: "印刷",
       photoAlt: "{name}の被毛写真",
       signatureAlt: "飼い主の署名",
+      typedSignature: "入力による署名",
+      signedIn: "署名言語",
+      agreementVersion: "同意書バージョン",
+      agreementRef: "参照番号",
+      signedDocLegacy: "このカードは GroomShield が同意書の本文を保存する前に署名されました。以下はサロンの現在のポリシーから再構成したもので、飼い主さまが見た内容と異なる場合があります。",
+      signedDocMismatch: "保存された同意書が参照番号と一致しません。この写しには依拠しないでください。",
+      signedDocLanguage: "署名時の言語（{language}）で表示しています。",
       qrAlt: "事前チェックリンクのQRコード",
       policiesTitle: "サロン規定",
       fieldSalonName: "サロン名",
@@ -1792,6 +1877,8 @@ export const UI: Record<Locale, UIStrings> = {
       vaccineDhpp: "DHPP / 종합백신 만료일",
       vaccineBordetella: "켄넬코프(보르데텔라) 만료일",
       vaccineVerified: "확인됨 ({percent}%)",
+      vaccineExpiredNote: "만료된 예방접종이 있습니다. 이 체크인은 그대로 보낼 수 있지만, 매장에서 최신 접종 기록을 요청할 수 있습니다.",
+      errVaccineExpired: "예방접종 확인이 더 이상 유효하지 않습니다. 기록을 다시 추가하거나 이 단계를 건너뛰세요.",
       agreementTitle: "{salon} 미용·엉킴·취소 동의서",
       showFullText: "전문 보기",
       showLess: "접기",
@@ -1800,16 +1887,22 @@ export const UI: Record<Locale, UIStrings> = {
       errPetName: "반려동물 이름을 입력해 주세요.",
       errClauses: "위의 동의 항목에 모두 체크해 주세요.",
       errSignature: "위 칸에 직접 서명하거나 이름을 입력해 서명해 주세요.",
+      errAgreementChanged: "확인하시는 동안 매장이 동의서를 업데이트했습니다. 다시 읽고 체크한 뒤 서명해 주세요.",
+      agreementUpdated: "동의서 내용이 바뀌었습니다. 읽어 보신 뒤 다시 체크하고 서명해 주세요.",
+      agreementOutdated: "이 페이지는 최신이 아닙니다. 새로고침하여 매장의 최신 동의서를 확인하세요.",
+      reload: "새로고침",
       sigMethod: "서명 방법",
       sigDraw: "직접 서명",
       sigType: "이름 입력",
       sigSigned: "서명 완료",
       sigPlaceholder: "이곳에 손가락이나 마우스로 서명해 주세요",
-      sigTypeLabel: "성함 (전체 이름)",
-      sigPreview: "서명 미리보기",
+      sigTypedEmpty: "서명하려면 위에 성함을 입력하세요",
+      sigTypedHelp: "입력 서명은 위에 입력하신 성함입니다.",
+      sigTypedCaption: "입력 서명",
       sigLegal: "전자 서명은 시간이 기록되어 이 동의서와 함께 저장됩니다.",
       receiptTitle: "서명한 동의서",
       receiptSignedBy: "{name} 님이 {date}에 서명",
+      receiptVersion: "동의서 버전 {version}, 참조 번호 {ref}",
       petAndBreed: "{pet} ({breed})",
       altSignature: "보호자 서명",
       viewSigned: "서명한 동의서 보기",
@@ -1879,6 +1972,11 @@ export const UI: Record<Locale, UIStrings> = {
       noMedical: "보고된 건강 문제가 없습니다.",
       vaxVerified: "확인됨",
       vaxExpiring: "만료 임박",
+      vaxExpired: "만료됨",
+      vaxExpiredNote: "만료된 예방접종이 있습니다. 미용 전에 최신 기록을 요청하세요.",
+      vaxCheckedOn: "{date}에 서버에서 확인됨",
+      vaxLegacy: "서버 확인 도입 이전에 기록되었습니다. 종이 기록에서 날짜를 확인하세요.",
+      dateExpired: "{date} (만료됨)",
       vaxMissing: "미제출",
       vaxMissingNote: "방문 시 종이 증명서를 확인합니다.",
       vaxClinic: "동물병원",
@@ -1895,6 +1993,13 @@ export const UI: Record<Locale, UIStrings> = {
       printSigned: "인쇄",
       photoAlt: "{name}의 모질 사진",
       signatureAlt: "보호자 서명",
+      typedSignature: "입력 서명",
+      signedIn: "서명 언어",
+      agreementVersion: "동의서 버전",
+      agreementRef: "참조 번호",
+      signedDocLegacy: "이 카드는 GroomShield가 동의서 원문을 저장하기 전에 서명되었습니다. 아래 내용은 매장의 현재 정책으로 다시 만든 것으로, 보호자가 본 내용과 다를 수 있습니다.",
+      signedDocMismatch: "저장된 동의서가 참조 번호와 일치하지 않습니다. 이 사본을 신뢰하지 마세요.",
+      signedDocLanguage: "서명한 언어({language})로 표시됩니다.",
       qrAlt: "사전 체크 링크 QR 코드",
       policiesTitle: "매장 규정",
       fieldSalonName: "매장 이름",

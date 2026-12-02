@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { SalonConfig } from "@/lib/types";
+import { AGREEMENT_VERSION } from "@/shared/agreement";
 import { call, jsonRequest, newVisitor, type FakeVisitor } from "../helpers/visitor";
 import { analyzeCoat, salon } from "./routes";
 
@@ -74,5 +75,13 @@ describe("salon API", () => {
     }
     expect(a.setCalls).toEqual([]);
     expect((await getSalon(a)).salon.dematRatePer15Min).toBe(20);
+  });
+
+  test("A8 GET and PUT return agreementVersion", async () => {
+    const v = newVisitor();
+    const got = await (await call(v, () => salon.GET())).json();
+    expect(got.agreementVersion).toBe(AGREEMENT_VERSION);
+    const put = await (await call(v, () => salon.PUT(jsonRequest("PUT", "/api/salon", { cancellationHours: 24 })))).json();
+    expect(put.agreementVersion).toBe(AGREEMENT_VERSION);
   });
 });

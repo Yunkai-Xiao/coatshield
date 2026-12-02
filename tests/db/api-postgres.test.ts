@@ -3,10 +3,13 @@
 // store, plus what the JSON store lacks on Vercel: a second instance sees the same cards.
 import { afterAll, beforeAll, expect, test, vi } from "vitest";
 import type { IntakeRecord, SalonConfig } from "@/lib/types";
+import { DEMO_SALON_ID } from "@/server/demo/seed-data";
+import { sandboxKey } from "@/server/repos/postgres/mapping";
+import type { IntakeDTO } from "@/shared/api/dto";
 import { validIntakeBody } from "../helpers/fixtures";
 import { jsonRequest, newVisitor, type FakeVisitor } from "../helpers/visitor";
 import { describeDb } from "./helpers";
-import { TEST_DB_URL } from "./env";
+import { connectTestDb, TEST_DB_URL } from "./env";
 
 type RouteModules = typeof import("../api/routes");
 type VisitorModule = typeof import("../helpers/visitor");
@@ -134,5 +137,73 @@ describeDb("API on Postgres", () => {
     const body = (await res.json()) as { code: string; issues?: { path: string }[] };
     expect(body.code).toBe("invalid_body");
     expect(body.issues?.map((i) => i.path)).toContain("temperament.medicalNotes");
+  });
+
+  test("D9 verify, then submit: body vaccine values are ignored; a server row with a past date is stored as expired", async () => {
+    const v = newVisitor();
+    const verified = await routes.call(v, () =>
+      routes.verifyVaccine.POST(jsonRequest("POST", "/api/v1/verify-vaccine", {}))
+    );
+    expect(verified.status).toBe(200);
+    const { vaccine, verification } = (await verified.json()) as {
+      vaccine: { rabiesExpiry: string; confidence: number };
+      verification: { id: string };
+    };
+    const tampered = {
+      status: "verified",
+      clinicName: "Liar Clinic",
+      rabiesExpiry: "2099-01-01",
+      dhppExpiry: "2099-01-01",
+      bordetellaExpiry: "2099-01-01",
+      confidence: 1,
+    };
+    const post = (extra: Record<string, unknown>) =>
+      routes.call(v, () =>
+        routes.intakes.POST(jsonRequest("POST", "/api/v1/intakes", validIntakeBody({ vaccine: tampered, ...extra })))
+      );
+    const first = await post({ vaccineVerificationId: verification.id });
+    expect(first.status).toBe(201);
+    const firstId = ((await first.json()) as { intake: { id: string } }).intake.id;
+
+    // A verification row whose stored dates have passed (written by SQL, as if read long ago).
+    const pastId = "vv-" + "ab".repeat(16);
+    const sql = connectTestDb({ max: 1 });
+    try {
+      await sql`
+        insert into app.vaccine_verifications (id, salon_id, sandbox_id, result, issued_at, expires_at)
+        values (
+          ${pastId}, ${DEMO_SALON_ID}, ${sandboxKey(v.jar.get("cs_demo_sid")!)},
+          ${sql.json({
+            clinicName: "Old Clinic",
+            rabiesExpiry: "2020-01-01",
+            dhppExpiry: "2030-01-01",
+            bordetellaExpiry: "2030-01-01",
+            confidence: 0.7,
+            providerUsed: "demo",
+          })},
+          now(), now() + interval '1 hour'
+        )
+      `;
+    } finally {
+      await sql.end({ timeout: 5 });
+    }
+    const second = await post({ vaccineVerificationId: pastId });
+    expect(second.status).toBe(201);
+    const secondId = ((await second.json()) as { intake: { id: string } }).intake.id;
+
+    const res = await routes.call(v, () => routes.intakes.GET());
+    const cards = ((await res.json()) as { intakes: IntakeDTO[] }).intakes;
+    const a1 = cards.find((c) => c.id === firstId)!;
+    expect(a1.vaccine.rabiesExpiry).toBe(vaccine.rabiesExpiry);
+    expect(a1.vaccine.confidence).toBe(vaccine.confidence);
+    expect(a1.waiver.agreementCheck).toBe("ok");
+    const a2 = cards.find((c) => c.id === secondId)!;
+    expect(a2.vaccine.status).toBe("expired");
+    expect(a2.vaccine.rabiesExpiry).toBe("2020-01-01");
+    expect(a2.vaccine.clinicName).toBe("Old Clinic");
+
+    // Single use, also through the routes.
+    const again = await post({ vaccineVerificationId: verification.id });
+    expect(again.status).toBe(409);
   });
 });

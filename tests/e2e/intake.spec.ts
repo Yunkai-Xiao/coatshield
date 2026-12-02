@@ -3,8 +3,7 @@
 import { expect, test } from "@playwright/test";
 import { UI } from "../../src/lib/i18n";
 import { apiPaths } from "../../src/shared/api/paths";
-import { validIntakeBody } from "../helpers/fixtures";
-import { blockExternalRequests, drawSignature, gotoIntake, trackExternalRequests } from "./helpers";
+import { blockExternalRequests, drawSignature, gotoIntake, signedIntakeBody, trackExternalRequests } from "./helpers";
 
 interface ListedIntake {
   id: string;
@@ -12,8 +11,13 @@ interface ListedIntake {
   ownerName: string;
   status: string;
   assessment: { mattingRisk: string };
-  vaccine: { providerUsed: string; clinicName: string };
-  waiver: { signatureDataUrl: string };
+  vaccine: { providerUsed: string; clinicName: string; verifiedAt?: string };
+  waiver: {
+    signatureDataUrl: string;
+    signedByName: string;
+    agreementCheck: string;
+    agreementLocale?: string;
+  };
 }
 
 test.beforeEach(async ({ context }) => {
@@ -69,7 +73,13 @@ for (const { locale, ownerName } of CASES) {
     // The senior clause appears only for senior or 9+ pets; tick it when the sample is one.
     const senior = page.locator("#clause-senior-checkbox");
     if (await senior.isVisible()) await senior.check();
+    const sent = page.waitForRequest((r) => r.method() === "POST" && new URL(r.url()).pathname === apiPaths.intakes);
     await page.locator("#submit-intake-btn").click();
+    // The body references the server's vaccine check; it carries no vaccine claim of its own (F1).
+    const body = (await sent).postDataJSON();
+    expect(body).not.toHaveProperty("vaccine");
+    expect(body.vaccineVerificationId).toMatch(/^vv-[0-9a-f]{32}$/);
+    expect(body.waiver).not.toHaveProperty("signedByName");
     const link = page.locator("#success-view-dashboard");
     await expect(link).toBeVisible();
     const id = new URL((await link.getAttribute("href")) ?? "", "http://x").searchParams.get("selected");
@@ -89,6 +99,10 @@ for (const { locale, ownerName } of CASES) {
     // vaccine.status is not asserted: it depends on today's date against the sample's fixed dates.
     expect(card!.vaccine.clinicName).toContain("Vancouver Westside");
     expect(card!.waiver.signatureDataUrl).toMatch(/^data:image\/png;base64,/);
+    expect(card!.waiver.agreementCheck).toBe("ok");
+    expect(card!.waiver.agreementLocale).toBe(locale);
+    expect(card!.waiver.signedByName).toBe(ownerName);
+    expect(typeof card!.vaccine.verifiedAt).toBe("string");
 
     // A client without the visitor's cookie sees only the seed cards.
     const others = (await (await request.get(apiPaths.intakes)).json()).intakes as ListedIntake[];
@@ -98,10 +112,7 @@ for (const { locale, ownerName } of CASES) {
     // default, so the detail panel proves that `?selected=` picks the original card.
     const newerOwner = `E2E Newer Owner ${locale}`;
     const newer = await page.request.post(apiPaths.intakes, {
-      data: validIntakeBody({
-        ownerName: newerOwner,
-        waiver: { ...(validIntakeBody().waiver as object), signedByName: newerOwner },
-      }),
+      data: await signedIntakeBody(page.request, { ownerName: newerOwner }),
     });
     expect(newer.status()).toBe(201);
     const newerId = (await newer.json()).intake.id as string;

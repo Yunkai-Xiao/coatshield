@@ -11,6 +11,7 @@ import {
   SalonPolicyUpdateSchema,
   SignInEmailRequestSchema,
 } from "@/shared/schemas";
+import { AGREEMENT_MAX_CHARS } from "@/shared/agreement";
 import { SMALL_JPEG, validIntakeBody } from "../../helpers/fixtures";
 
 describe("CreateIntakeRequestSchema", () => {
@@ -47,6 +48,59 @@ describe("CreateIntakeRequestSchema", () => {
     ],
   ])("rejects %s", (_name, overrides) => {
     expect(CreateIntakeRequestSchema.safeParse(validIntakeBody(overrides)).success).toBe(false);
+  });
+
+  // U9: the waiver union, the exact agreement text and the dropped client fields (A2, F1).
+  const waiverWith = (changes: Record<string, unknown>, drop: string[] = []) => {
+    const body = validIntakeBody();
+    const waiver = { ...(body.waiver as Record<string, unknown>), ...changes };
+    for (const key of drop) delete waiver[key];
+    return { ...body, waiver };
+  };
+  const text = () => (validIntakeBody().waiver as { agreementText: string }).agreementText;
+
+  test.each([
+    ["a typed signature with a PNG", waiverWith({ signatureMethod: "typed" })],
+    ["a drawn signature without an image", waiverWith({}, ["signatureDataUrl"])],
+    ["no signatureMethod", waiverWith({}, ["signatureMethod"])],
+    ["an unknown signatureMethod", waiverWith({ signatureMethod: "stamped" })],
+    ["no agreementText", waiverWith({}, ["agreementText"])],
+    ["an empty agreementText", waiverWith({ agreementText: "" })],
+    ["an agreementText over the limit", waiverWith({ agreementText: "x".repeat(AGREEMENT_MAX_CHARS + 1) })],
+    ["an agreementText with a lone surrogate", waiverWith({ agreementText: "Terms \uD83D" })],
+    ["an agreementText with a control character", waiverWith({ agreementText: "Terms\u0007" })],
+    ["no agreementVersion", waiverWith({}, ["agreementVersion"])],
+  ])("rejects %s", (_name, body) => {
+    const result = CreateIntakeRequestSchema.safeParse(body);
+    expect(result.success).toBe(false);
+    expect(result.error?.issues.some((i) => i.path[0] === "waiver")).toBe(true);
+  });
+
+  test("a typed signature needs no image; the agreement text is kept exactly as sent", () => {
+    const typed = CreateIntakeRequestSchema.parse(waiverWith({ signatureMethod: "typed" }, ["signatureDataUrl"]));
+    expect(typed.waiver.signatureMethod).toBe("typed");
+    const padded = "  " + text() + "\n ";
+    const parsed = CreateIntakeRequestSchema.parse(waiverWith({ agreementText: padded }));
+    expect(parsed.waiver.agreementText).toBe(padded);
+  });
+
+  test("a parsed body has no vaccine and no waiver.signedByName, even when they were sent", () => {
+    const body = validIntakeBody();
+    expect(body).toHaveProperty("vaccine");
+    expect(body.waiver).toHaveProperty("signedByName");
+    const parsed = CreateIntakeRequestSchema.parse(body);
+    expect(parsed).not.toHaveProperty("vaccine");
+    expect(parsed.waiver).not.toHaveProperty("signedByName");
+  });
+
+  test.each([
+    ["vv-" + "0123456789abcdef".repeat(2), true],
+    ["vv-123", false],
+    ["vv-" + "0123456789ABCDEF".repeat(2), false],
+    ["__proto__", false],
+    ["vv-" + "a".repeat(33), false],
+  ])("vaccineVerificationId %j accepted: %s", (id, ok) => {
+    expect(CreateIntakeRequestSchema.safeParse(validIntakeBody({ vaccineVerificationId: id })).success).toBe(ok);
   });
 
   test("accepts a 10-year-old with the senior clause, and a young pet without it", () => {

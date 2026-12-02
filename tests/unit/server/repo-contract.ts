@@ -1,6 +1,7 @@
 // The behaviour every Repos implementation must have (run by repos.test.ts for each one).
 import { describe, expect, test } from "vitest";
-import type { IntakePatch, Repos, WriteScope } from "@/server/repos/types";
+import { randomBytes } from "node:crypto";
+import type { IntakePatch, Repos, VaccineVerification, WriteScope } from "@/server/repos/types";
 import type { SalonPolicyUpdate } from "@/shared/schemas/salon";
 import { makeIntakeRecord } from "../../helpers/fixtures";
 
@@ -26,6 +27,24 @@ function newRecord(subject: ContractSubject) {
 }
 
 const NOBODY = { sandboxId: null };
+
+const HOUR = 60 * 60 * 1000;
+
+function newVerification(issuedAt = Date.now(), ttl = 2 * HOUR): VaccineVerification {
+  return {
+    id: `vv-${randomBytes(16).toString("hex")}`,
+    issuedAt: new Date(issuedAt).toISOString(),
+    expiresAt: new Date(issuedAt + ttl).toISOString(),
+    result: {
+      clinicName: "Contract Clinic",
+      rabiesExpiry: "2030-01-01",
+      dhppExpiry: "2030-01-01",
+      bordetellaExpiry: "2030-01-01",
+      confidence: 0.9,
+      providerUsed: "demo",
+    },
+  };
+}
 
 export function repoContract(name: string, make: () => ContractSubject) {
   describe(name, () => {
@@ -193,6 +212,71 @@ export function repoContract(name: string, make: () => ContractSubject) {
       const salonAgain = await repos.salons.get(scopeA);
       expect(salonAgain.name).not.toBe("Mutated");
       expect(salonAgain.languages).toHaveLength(4);
+    });
+
+    test("a verification is found only in the scope that issued it, as issued", async () => {
+      const { repos, scopeA, scopeB } = make();
+      const v = newVerification();
+      await repos.vaccineVerifications.issue(scopeA, v);
+      const now = new Date();
+      expect(await repos.vaccineVerifications.find(scopeA, v.id, now)).toEqual(v);
+      expect(await repos.vaccineVerifications.find(scopeB, v.id, now)).toBeNull();
+      expect(await repos.vaccineVerifications.find(NOBODY, v.id, now)).toBeNull();
+      expect(await repos.vaccineVerifications.find(scopeA, "vv-" + "0".repeat(32), now)).toBeNull();
+    });
+
+    test("an expired verification is not found and cannot be used", async () => {
+      const subject = make();
+      const { repos, baseline, scopeA } = subject;
+      const v = newVerification(Date.now() - 3 * HOUR);
+      await repos.vaccineVerifications.issue(scopeA, v);
+      const now = new Date();
+      expect(await repos.vaccineVerifications.find(scopeA, v.id, now)).toBeNull();
+      await expect(
+        repos.intakes.add(scopeA, newRecord(subject), { consumeVerificationId: v.id, now })
+      ).rejects.toMatchObject({ status: 409, code: "vaccine_verification_unavailable" });
+      expect(await repos.intakes.list(scopeA)).toHaveLength(baseline);
+    });
+
+    test("add with a verification uses it: a second find is null and a second add stores nothing", async () => {
+      const subject = make();
+      const { repos, baseline, scopeA } = subject;
+      const v = newVerification();
+      await repos.vaccineVerifications.issue(scopeA, v);
+      const first = newRecord(subject);
+      await repos.intakes.add(scopeA, first, { consumeVerificationId: v.id, now: new Date() });
+      expect(await repos.vaccineVerifications.find(scopeA, v.id, new Date())).toBeNull();
+      await expect(
+        repos.intakes.add(scopeA, newRecord(subject), { consumeVerificationId: v.id, now: new Date() })
+      ).rejects.toMatchObject({ status: 409, code: "vaccine_verification_unavailable" });
+      const listed = await repos.intakes.list(scopeA);
+      expect(listed).toHaveLength(baseline + 1);
+      expect(listed[0].id).toBe(first.id);
+    });
+
+    test("add with an unknown or another scope's verification stores nothing", async () => {
+      const subject = make();
+      const { repos, baseline, scopeA, scopeB } = subject;
+      const foreign = newVerification();
+      await repos.vaccineVerifications.issue(scopeB, foreign);
+      for (const id of [foreign.id, "vv-" + "e".repeat(32)]) {
+        await expect(
+          repos.intakes.add(scopeA, newRecord(subject), { consumeVerificationId: id, now: new Date() })
+        ).rejects.toMatchObject({ status: 409, code: "vaccine_verification_unavailable" });
+      }
+      expect(await repos.intakes.list(scopeA)).toHaveLength(baseline);
+      // The other scope's verification is untouched.
+      expect(await repos.vaccineVerifications.find(scopeB, foreign.id, new Date())).not.toBeNull();
+    });
+
+    test("a scope keeps its five newest verifications", async () => {
+      const { repos, scopeA } = make();
+      const base = Date.now();
+      const issued = Array.from({ length: 7 }, (_, i) => newVerification(base + i * 1000));
+      for (const v of issued) await repos.vaccineVerifications.issue(scopeA, v);
+      const now = new Date(base + 10_000);
+      const found = await Promise.all(issued.map((v) => repos.vaccineVerifications.find(scopeA, v.id, now)));
+      expect(found.map((f) => f !== null)).toEqual([false, false, true, true, true, true, true]);
     });
   });
 }

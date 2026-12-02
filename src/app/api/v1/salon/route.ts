@@ -10,8 +10,12 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   return handle("GET /api/v1/salon", async () => {
-    const { salon, activeProvider } = await salonService.get(visitorSession());
-    return jsonNoStore({ salon: toSalonDTO(salon), activeProvider } satisfies SalonResponse);
+    const { salon, activeProvider, agreementVersion } = await salonService.get(visitorSession());
+    return jsonNoStore({
+      salon: toSalonDTO(salon),
+      activeProvider,
+      agreementVersion,
+    } satisfies SalonResponse);
   });
 }
 
@@ -21,7 +25,14 @@ export async function PUT(request: Request) {
       SalonPolicyUpdateSchema,
       await readJsonBody(request, BODY_LIMITS.salonUpdate)
     );
-    const { salon, activeProvider } = await salonService.updatePolicy(visitorSession(), patch);
-    return jsonNoStore({ salon: toSalonDTO(salon), activeProvider } satisfies SalonResponse);
+    const { salon, activeProvider, agreementVersion } = await salonService.updatePolicy(
+      visitorSession(),
+      patch
+    );
+    return jsonNoStore({
+      salon: toSalonDTO(salon),
+      activeProvider,
+      agreementVersion,
+    } satisfies SalonResponse);
   });
 }
