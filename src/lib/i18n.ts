@@ -268,6 +268,10 @@ export interface UIStrings {
     sampleBadge: string;
     requestError: string;
     photoError: string;
+    /** The salon's details (policy, queue) could not be loaded; shown with a retry button. */
+    loadError: string;
+    retry: string;
+    loading: string;
   };
 }
 
@@ -463,6 +467,9 @@ export const UI: Record<Locale, UIStrings> = {
       sampleBadge: "Sample result (demo), not a real check",
       requestError: "That didn't go through. Please check your details and try again.",
       photoError: "We couldn't read this photo. Please try a JPEG or PNG image.",
+      loadError: "We couldn't load the salon's current details. Please try again in a moment.",
+      retry: "Try again",
+      loading: "Loading the salon's current details…",
     },
   },
   zh: {
@@ -646,6 +653,9 @@ export const UI: Record<Locale, UIStrings> = {
       sampleBadge: "示例结果（演示），并非真实核验",
       requestError: "提交未成功，请检查填写内容后重试。",
       photoError: "无法读取这张照片，请换一张 JPEG 或 PNG 图片。",
+      loadError: "暂时无法加载门店的最新信息，请稍后重试。",
+      retry: "重试",
+      loading: "正在加载门店的最新信息…",
     },
   },
   ja: {
@@ -831,6 +841,9 @@ export const UI: Record<Locale, UIStrings> = {
       sampleBadge: "サンプル結果（デモ）。実際の確認ではありません",
       requestError: "送信できませんでした。入力内容をご確認のうえ、もう一度お試しください。",
       photoError: "この写真を読み込めませんでした。JPEG または PNG 画像でお試しください。",
+      loadError: "サロンの最新情報を読み込めませんでした。しばらくしてからもう一度お試しください。",
+      retry: "再試行",
+      loading: "サロンの最新情報を読み込んでいます…",
     },
   },
   ko: {
@@ -1017,6 +1030,9 @@ export const UI: Record<Locale, UIStrings> = {
       sampleBadge: "샘플 결과(데모), 실제 확인이 아닙니다",
       requestError: "처리하지 못했습니다. 입력 내용을 확인한 뒤 다시 시도해 주세요.",
       photoError: "사진을 읽을 수 없습니다. JPEG 또는 PNG 이미지로 다시 시도해 주세요.",
+      loadError: "매장의 최신 정보를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.",
+      retry: "다시 시도",
+      loading: "매장의 최신 정보를 불러오는 중…",
     },
   },
 };

@@ -14,8 +14,10 @@ export default defineConfig({
   },
   test: {
     environment: "node",
-    include: ["tests/unit/**/*.test.ts", "tests/api/**/*.test.ts"],
+    include: ["tests/unit/**/*.test.ts", "tests/api/**/*.test.ts", "tests/db/**/*.test.ts"],
     setupFiles: ["tests/setup.ts"],
+    // With TEST_DATABASE_URL: migrates and seeds the local test database once per run.
+    globalSetup: ["tests/db/global-setup.ts"],
     pool: "forks",
   },
 });

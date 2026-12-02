@@ -8,4 +8,5 @@ export const apiPaths = {
   analyzeCoat: `${API_BASE}/analyze-coat`,
   verifyVaccine: `${API_BASE}/verify-vaccine`,
   detectBreed: `${API_BASE}/detect-breed`,
+  health: `${API_BASE}/health`,
 } as const;

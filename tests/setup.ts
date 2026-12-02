@@ -1,4 +1,5 @@
 // Runs before every test file (vitest.config.mts `setupFiles`), in each file's own process.
+import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -7,7 +8,9 @@ import { resetFakeHeaders } from "./helpers/fake-next-headers";
 
 // The demo store writes here, never to ./data. AI stays in demo mode: no key, no network, and no
 // model overrides inherited from the developer's shell.
-const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "coatshield-test-"));
+// Created by the first beforeEach, not here: a file whose tests are all skipped (the database
+// suites without TEST_DATABASE_URL) runs no afterAll, so a directory made here would be left behind.
+const dataDir = path.join(os.tmpdir(), `coatshield-test-${randomUUID()}`);
 process.env.COATSHIELD_DATA_DIR = dataDir;
 process.env.AI_PROVIDER = "demo";
 for (const name of [
@@ -19,11 +22,15 @@ for (const name of [
   "GEMINI_MODEL",
   "OPENAI_MODEL",
   "ANTHROPIC_MODEL",
+  // No test talks to a database through the app's own variables: tests/db uses TEST_DATABASE_URL.
+  "DATABASE_URL",
+  "DATABASE_MIGRATION_URL",
 ]) {
   delete process.env[name];
 }
 
 beforeEach(() => {
+  fs.mkdirSync(dataDir, { recursive: true });
   for (const entry of fs.readdirSync(dataDir)) {
     fs.rmSync(path.join(dataDir, entry), { recursive: true, force: true });
   }

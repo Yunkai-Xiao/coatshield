@@ -9,6 +9,7 @@ test("the API lives under /api/v1", () => {
   expect(apiPaths.analyzeCoat).toBe("/api/v1/analyze-coat");
   expect(apiPaths.verifyVaccine).toBe("/api/v1/verify-vaccine");
   expect(apiPaths.detectBreed).toBe("/api/v1/detect-breed");
+  expect(apiPaths.health).toBe("/api/v1/health");
 });
 
 test("ids are encoded", () => {

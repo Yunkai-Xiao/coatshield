@@ -182,4 +182,15 @@ describe("intakes API", () => {
     for (let n = 0; n < 4; n++) await createId(d);
     expect(await list(d)).toHaveLength(6);
   });
+
+  test("half of a surrogate pair in a nested field is a 400 naming the field", async () => {
+    const v = newVisitor();
+    const temperament = { ...(validIntakeBody().temperament as object), medicalNotes: "Paw \uD83D" };
+    const body = await expectError(await create(v, validIntakeBody({ temperament })), 400);
+    expect(body.code).toBe("invalid_body");
+    expect((body as { issues?: { path: string }[] }).issues?.map((i) => i.path)).toContain(
+      "temperament.medicalNotes"
+    );
+    expect(v.setCalls).toEqual([]);
+  });
 });

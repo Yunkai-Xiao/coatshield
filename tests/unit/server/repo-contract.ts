@@ -10,12 +10,15 @@ export interface ContractSubject {
   baseline: number;
   scopeA: WriteScope;
   scopeB: WriteScope;
+  /** The slug the repos report for this salon (Postgres maps it from the salon row). */
+  salonSlug?: string;
 }
 
 let counter = 0;
-function newRecord() {
+function newRecord(subject: ContractSubject) {
   counter += 1;
   return makeIntakeRecord({
+    ...(subject.salonSlug ? { salonSlug: subject.salonSlug } : {}),
     id: `cs-contract${String(counter).padStart(4, "0")}`,
     // Later than any seed, so it sorts first.
     createdAt: new Date(Date.parse("2030-01-01T00:00:00Z") + counter).toISOString(),
@@ -27,14 +30,16 @@ const NOBODY = { sandboxId: null };
 export function repoContract(name: string, make: () => ContractSubject) {
   describe(name, () => {
     test("a new scope lists the baseline", async () => {
-      const { repos, baseline, scopeA } = make();
+      const subject = make();
+      const { repos, baseline, scopeA } = subject;
       expect(await repos.intakes.list(scopeA)).toHaveLength(baseline);
       expect(await repos.intakes.list(NOBODY)).toHaveLength(baseline);
     });
 
     test("add puts the card first in its own scope only", async () => {
-      const { repos, baseline, scopeA, scopeB } = make();
-      const record = newRecord();
+      const subject = make();
+      const { repos, baseline, scopeA, scopeB } = subject;
+      const record = newRecord(subject);
       const added = await repos.intakes.add(scopeA, record);
       expect(added).toEqual(record);
       const listA = await repos.intakes.list(scopeA);
@@ -45,8 +50,9 @@ export function repoContract(name: string, make: () => ContractSubject) {
     });
 
     test("exists is true only in the owning scope", async () => {
-      const { repos, scopeA, scopeB } = make();
-      const record = newRecord();
+      const subject = make();
+      const { repos, scopeA, scopeB } = subject;
+      const record = newRecord(subject);
       await repos.intakes.add(scopeA, record);
       expect(await repos.intakes.exists(scopeA, record.id)).toBe(true);
       expect(await repos.intakes.exists(scopeB, record.id)).toBe(false);
@@ -55,8 +61,9 @@ export function repoContract(name: string, make: () => ContractSubject) {
     });
 
     test("update returns the updated record and is invisible elsewhere", async () => {
-      const { repos, scopeA, scopeB } = make();
-      const record = newRecord();
+      const subject = make();
+      const { repos, scopeA, scopeB } = subject;
+      const record = newRecord(subject);
       await repos.intakes.add(scopeA, record);
       const updated = await repos.intakes.update(scopeA, record.id, {
         status: "approved",
@@ -74,8 +81,9 @@ export function repoContract(name: string, make: () => ContractSubject) {
     });
 
     test("an update with only undefined fields changes nothing", async () => {
-      const { repos, scopeA } = make();
-      const record = newRecord();
+      const subject = make();
+      const { repos, scopeA } = subject;
+      const record = newRecord(subject);
       await repos.intakes.add(scopeA, record);
       const updated = await repos.intakes.update(scopeA, record.id, {
         status: undefined,
@@ -85,8 +93,9 @@ export function repoContract(name: string, make: () => ContractSubject) {
     });
 
     test("remove then exists is false", async () => {
-      const { repos, baseline, scopeA } = make();
-      const record = newRecord();
+      const subject = make();
+      const { repos, baseline, scopeA } = subject;
+      const record = newRecord(subject);
       await repos.intakes.add(scopeA, record);
       expect(await repos.intakes.remove(scopeA, record.id)).toBe(true);
       expect(await repos.intakes.exists(scopeA, record.id)).toBe(false);
@@ -95,12 +104,14 @@ export function repoContract(name: string, make: () => ContractSubject) {
     });
 
     test("salons.get returns the defaults for a new scope", async () => {
-      const { repos, scopeA } = make();
+      const subject = make();
+      const { repos, scopeA } = subject;
       expect(await repos.salons.get(scopeA)).toEqual(await repos.salons.get(NOBODY));
     });
 
     test("updatePolicy is per scope and never changes the slug", async () => {
-      const { repos, scopeA, scopeB } = make();
+      const subject = make();
+      const { repos, scopeA, scopeB } = subject;
       const defaults = await repos.salons.get(NOBODY);
       const updated = await repos.salons.updatePolicy(scopeA, {
         dematRatePer15Min: 42,
@@ -117,7 +128,8 @@ export function repoContract(name: string, make: () => ContractSubject) {
     });
 
     test("updatePolicy stores only the editable policy fields", async () => {
-      const { repos, scopeA } = make();
+      const subject = make();
+      const { repos, scopeA } = subject;
       const defaults = await repos.salons.get(NOBODY);
       // A SalonConfig-shaped object is structurally assignable to SalonPolicyUpdate.
       const smuggled = {
@@ -138,8 +150,9 @@ export function repoContract(name: string, make: () => ContractSubject) {
     });
 
     test("update stores only status and internalGroomerNote", async () => {
-      const { repos, scopeA } = make();
-      const record = newRecord();
+      const subject = make();
+      const { repos, scopeA } = subject;
+      const record = newRecord(subject);
       await repos.intakes.add(scopeA, record);
       const smuggled = { status: "approved", ownerName: "Evil", salonSlug: "evil" } as unknown as IntakePatch;
       const updated = await repos.intakes.update(scopeA, record.id, smuggled);
@@ -152,8 +165,9 @@ export function repoContract(name: string, make: () => ContractSubject) {
     });
 
     test("returned objects can be mutated without changing later reads", async () => {
-      const { repos, scopeA } = make();
-      const record = newRecord();
+      const subject = make();
+      const { repos, scopeA } = subject;
+      const record = newRecord(subject);
       const added = await repos.intakes.add(scopeA, record);
       added.ownerName = "Mutated";
       record.petName = "Mutated";

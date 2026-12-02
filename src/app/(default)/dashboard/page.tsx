@@ -57,32 +57,53 @@ function DashboardContent() {
   const [savedToast, setSavedToast] = useState(false);
   const [showSignedWaiverDoc, setShowSignedWaiverDoc] = useState(false);
   const [requestFailed, setRequestFailed] = useState(false);
+  // A failed load (e.g. 503 while the database is down) is not an empty queue: it shows an error
+  // with a retry, and no counts.
+  const [loadState, setLoadState] = useState<"loading" | "ready" | "error">("loading");
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  const loaded = loadState === "ready";
 
   useEffect(() => {
-    Promise.all([
-      fetch(apiPaths.intakes).then((r) => r.json()),
-      fetch(apiPaths.salon).then((r) => r.json()),
-    ])
+    let cancelled = false;
+    const getJson = async (url: string) => {
+      const r = await fetch(url);
+      if (!r.ok) throw new Error("load failed");
+      return r.json();
+    };
+    Promise.all([getJson(apiPaths.intakes), getJson(apiPaths.salon)])
       .then(([intakeData, salonData]) => {
-        if (Array.isArray(intakeData.intakes)) {
-          setIntakes(intakeData.intakes);
-          setSelectedId((prev) => {
-            if (prev && intakeData.intakes.some((x: IntakeRecord) => x.id === prev)) {
-              return prev;
-            }
-            return intakeData.intakes[0]?.id || null;
-          });
+        if (!Array.isArray(intakeData?.intakes) || !salonData?.salon) {
+          throw new Error("load failed");
         }
-        if (salonData.salon) {
-          setSalon(salonData.salon);
-          setSalonDraft(salonData.salon);
-        }
+        if (cancelled) return;
+        setIntakes(intakeData.intakes);
+        setSelectedId((prev) => {
+          if (prev && intakeData.intakes.some((x: IntakeRecord) => x.id === prev)) {
+            return prev;
+          }
+          return intakeData.intakes[0]?.id || null;
+        });
+        setSalon(salonData.salon);
+        setSalonDraft(salonData.salon);
         if (salonData.activeProvider) {
           setActiveProvider(salonData.activeProvider);
         }
+        setLoadState("ready");
       })
-      .catch(() => {});
-  }, []);
+      .catch(() => {
+        if (!cancelled) setLoadState("error");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [loadAttempt]);
+
+  const retryLoad = () => {
+    setLoadState("loading");
+    setLoadAttempt((n) => n + 1);
+  };
+  /** A count, or a dash while the queue has not loaded. */
+  const shown = (n: number) => (loaded ? n : "—");
 
   const intakeShareUrl = useMemo(() => {
     if (typeof window === "undefined") {
@@ -206,6 +227,19 @@ function DashboardContent() {
             {t.demo.requestError}
           </p>
         )}
+        {loadState === "error" && (
+          <div
+            id="dash-load-error"
+            className="inline-alert"
+            role="alert"
+            style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}
+          >
+            <span>{t.demo.loadError}</span>
+            <button type="button" id="dash-retry-btn" className="btn btn-secondary btn-sm" onClick={retryLoad}>
+              {t.demo.retry}
+            </button>
+          </div>
+        )}
         <div
           style={{
             display: "flex",
@@ -234,7 +268,7 @@ function DashboardContent() {
               className={`btn btn-sm ${tab === "queue" ? "btn-primary" : "btn-secondary"}`}
               onClick={() => setTab("queue")}
             >
-              {t.dashboard.tabQueue} ({intakes.length})
+              {t.dashboard.tabQueue} ({shown(intakes.length)})
             </button>
             <button
               type="button"
@@ -253,14 +287,14 @@ function DashboardContent() {
             <div style={{ fontSize: "0.8rem", color: "var(--ink-muted)" }}>
               {t.dashboard.statTotal}
             </div>
-            <div className="stat-value">{intakes.length}</div>
+            <div className="stat-value" id="dash-stat-total">{shown(intakes.length)}</div>
           </div>
           <div className="surface-card stat-tile">
             <div style={{ fontSize: "0.8rem", color: "var(--rust)" }}>
               {t.dashboard.statMatting}
             </div>
             <div className="stat-value" style={{ color: "var(--rust)" }}>
-              {highMatCount}
+              {shown(highMatCount)}
             </div>
           </div>
           <div className="surface-card stat-tile">
@@ -268,7 +302,7 @@ function DashboardContent() {
               {t.dashboard.statQuiet}
             </div>
             <div className="stat-value" style={{ color: "var(--amber)" }}>
-              {quietCount}
+              {shown(quietCount)}
             </div>
           </div>
           <div className="surface-card stat-tile">
@@ -276,7 +310,7 @@ function DashboardContent() {
               {t.dashboard.statVerified}
             </div>
             <div className="stat-value" style={{ color: "var(--sage)" }}>
-              {verifiedVaxCount}
+              {shown(verifiedVaxCount)}
             </div>
           </div>
         </div>
