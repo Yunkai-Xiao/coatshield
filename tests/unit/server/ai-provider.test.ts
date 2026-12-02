@@ -1,6 +1,6 @@
 // The live provider's failure logging, with a stubbed fetch (no network, no real key).
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { analyzeCoatPhoto } from "@/server/ai/provider";
+import { analyzeCoatPhoto, getActiveProvider } from "@/server/ai/provider";
 import { setLogSink, type LogEntry } from "@/server/log";
 
 const EMAIL = "jane.secret@example.ca";
@@ -25,6 +25,11 @@ afterEach(() => {
   setLogSink(null);
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
+});
+
+test("an empty key counts as no key (the e2e server blanks keys so .env.local cannot fill them)", () => {
+  vi.stubEnv("GEMINI_API_KEY", "");
+  expect(getActiveProvider()).toBe("demo");
 });
 
 describe("provider failure logging", () => {

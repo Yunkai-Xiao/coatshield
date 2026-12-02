@@ -33,6 +33,14 @@ describe("serverEnv", () => {
     expect(serverEnv.aiModel("openai")).toBe("gpt-x");
   });
 
+  test("databaseUrl is undefined when unset or empty, and read at call time", () => {
+    expect(serverEnv.databaseUrl()).toBeUndefined();
+    vi.stubEnv("DATABASE_URL", "");
+    expect(serverEnv.databaseUrl()).toBeUndefined();
+    vi.stubEnv("DATABASE_URL", "postgres://u:p@127.0.0.1:1/x");
+    expect(serverEnv.databaseUrl()).toBe("postgres://u:p@127.0.0.1:1/x");
+  });
+
   test("keys are read at call time", () => {
     expect(serverEnv.aiKey("anthropic")).toBeUndefined();
     vi.stubEnv("ANTHROPIC_API_KEY", "test-key");

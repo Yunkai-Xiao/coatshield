@@ -1,0 +1,66 @@
+name: DB migrate
+
+# Applies the migrations in supabase/migrations to a real database, then seeds the demo salon and
+# audits the schema's security. Run by hand (Actions → DB migrate → Run workflow), before the
+# deploy that needs the change: the release order is always migrate, then deploy.
+#
+# The connection string is the GitHub Environment secret DATABASE_MIGRATION_URL (Supabase's
+# session pooler). No step prints it; the scripts print host:port/database only.
+#
+# Required environment settings (owner, before adding the secret): the `production` and
+# `preview` environments allow deployments from the branch `main` only, with no tag rule
+# (Settings → Environments → Deployment branches and tags → Selected branches and tags). The
+# `if:` below guards only this workflow; any other workflow on any branch could name the
+# environment, and only the environment's own branch rule keeps the secret from it.
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Which database (the GitHub Environment holding its secret)"
+        type: choice
+        options: [production, preview]
+        default: production
+      confirm:
+        description: 'Type "migrate" to confirm'
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-migrate-${{ inputs.target }}
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    # Production only from main.
+    if: inputs.confirm == 'migrate' && (inputs.target != 'production' || github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.target }}
+    timeout-minutes: 10
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Status
+        run: npm run db:migrate -- --status
+        env:
+          DATABASE_MIGRATION_URL: ${{ secrets.DATABASE_MIGRATION_URL }}
+      - name: Migrate
+        run: npm run db:migrate
+        env:
+          DATABASE_MIGRATION_URL: ${{ secrets.DATABASE_MIGRATION_URL }}
+      - name: Seed
+        run: npm run db:seed
+        env:
+          DATABASE_MIGRATION_URL: ${{ secrets.DATABASE_MIGRATION_URL }}
+      - name: Audit
+        run: npm run db:audit
+        env:
+          DATABASE_MIGRATION_URL: ${{ secrets.DATABASE_MIGRATION_URL }}

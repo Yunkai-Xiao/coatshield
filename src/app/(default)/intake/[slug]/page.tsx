@@ -170,6 +170,14 @@ function IntakeContent() {
       : 1;
 
   const [salon, setSalon] = useState<SalonConfig | null>(null);
+  // The waiver states the salon's own terms, so it can be accepted and submitted only once they
+  // have loaded; a failed load (e.g. 503 while the database is down) shows a retry instead.
+  const [salonState, setSalonState] = useState<"loading" | "ready" | "error">("loading");
+  const [salonAttempt, setSalonAttempt] = useState(0);
+  const salonReady = salonState === "ready";
+  // Bumped on every successful load: the signature pad is remounted (cleared) for new terms.
+  const [termsVersion, setTermsVersion] = useState(0);
+  const loadedTerms = useRef<string | null>(null);
   const [step, setStep] = useState<1 | 2 | 3 | 4>(initialStep);
 
   // Step 1: Photo-First Coat & Neural Auto-Detected Breed
@@ -270,14 +278,44 @@ function IntakeContent() {
   });
 
   useEffect(() => {
+    let cancelled = false;
     fetch(apiPaths.salon)
-      .then((r) => r.json())
-      .then((d) => {
-        if (d.salon) setSalon(d.salon);
-        if (d.activeProvider) setActiveProvider(d.activeProvider);
+      .then(async (r) => {
+        const d = r.ok ? await r.json() : null;
+        if (!d?.salon) throw new Error("salon not loaded");
+        return d;
       })
-      .catch(() => {});
+      .then((d) => {
+        if (cancelled) return;
+        const terms = JSON.stringify(d.salon);
+        if (loadedTerms.current !== null && loadedTerms.current !== terms) {
+          // Different terms from the ones shown before: they must be accepted again.
+          setAcceptedMatting(false);
+          setAcceptedSenior(false);
+          setAcceptedCancel(false);
+        }
+        loadedTerms.current = terms;
+        // A signature always belongs to the terms on screen when it was made.
+        setSignatureDataUrl("");
+        setTermsVersion((n) => n + 1);
+        setSalon(d.salon);
+        if (d.activeProvider) setActiveProvider(d.activeProvider);
+        setSalonState("ready");
+      })
+      .catch(() => {
+        if (!cancelled) setSalonState("error");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [salonAttempt]);
 
+  const retrySalon = () => {
+    setSalonState("loading");
+    setSalonAttempt((n) => n + 1);
+  };
+
+  useEffect(() => {
     // Quietly pre-warm WebGL COCO-SSD + MobileNetV2 models in the background
     warmUpVisionModels().catch(() => {});
   }, []);
@@ -303,7 +341,8 @@ function IntakeContent() {
 
   const handleCoatFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file) return;
+    // Whether the photo may be sent for analysis depends on the server's AI mode: wait for it.
+    if (!file || !salonReady) return;
 
     // This selection owns the busy state from now on; older selections stop touching the form.
     const selection = ++photoSelection.current;
@@ -436,7 +475,8 @@ function IntakeContent() {
 
   const handleVaccineFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file) return;
+    // Until the AI mode is known, a real document would silently become the demo sample.
+    if (!file || !salonReady) return;
     // In demo mode the result is a sample: do not read or upload the visitor's document.
     await runVaccineVerification(
       activeProvider === "demo" ? undefined : () => downscaleImageFile(file, VACCINE_DOC_OPTS)
@@ -445,6 +485,8 @@ function IntakeContent() {
 
   const handleSubmitAll = async () => {
     setErrorMsg(null);
+    // Never submit a waiver whose terms did not come from the salon.
+    if (!salonReady) return;
     if (!ownerName.trim() || !ownerPhone.trim()) {
       setErrorMsg(
         locale === "zh"
@@ -689,6 +731,27 @@ function IntakeContent() {
       )
     : null;
 
+  // The salon's terms and AI mode could not be loaded: shown on steps 1, 3 and 4 with a retry.
+  const salonAlert =
+    salonState === "error" ? (
+      <div
+        id="salon-load-error"
+        role="alert"
+        className="inline-alert"
+        style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}
+      >
+        <span>{t.demo.loadError}</span>
+        <button
+          type="button"
+          id="salon-retry-btn"
+          className="btn btn-secondary btn-sm"
+          onClick={retrySalon}
+        >
+          {t.demo.retry}
+        </button>
+      </div>
+    ) : null;
+
   const errorAlert = errorMsg ? (
     <div
       role="alert"
@@ -743,13 +806,20 @@ function IntakeContent() {
         <div className="surface-card" style={{ padding: "28px 28px 32px" }}>
           {step === 1 && (
             <div style={{ display: "flex", flexDirection: "column", gap: 22 }}>
+              {salonAlert}
               {/* Photo-First Upload with Real Neural Vision Detection */}
-              <label className="upload-dropzone" htmlFor="coat-photo-input">
+              <label
+                className="upload-dropzone"
+                htmlFor="coat-photo-input"
+                aria-disabled={!salonReady}
+                style={salonReady ? undefined : { opacity: 0.6, cursor: "not-allowed" }}
+              >
                 <input
                   id="coat-photo-input"
                   type="file"
                   accept="image/*"
                   style={{ display: "none" }}
+                  disabled={!salonReady}
                   onChange={handleCoatFileChange}
                 />
                 <div
@@ -1156,6 +1226,7 @@ function IntakeContent() {
                   type="button"
                   className="btn btn-primary"
                   id="step1-continue-btn"
+                  disabled={!salonReady}
                   onClick={async () => {
                     // Stay on step 1 (with the error visible) if the coat check is rejected.
                     if (!assessment && !(await runCoatAnalysis())) return;
@@ -1336,13 +1407,21 @@ function IntakeContent() {
                 </p>
               </div>
 
+              {salonAlert}
+
               <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
-                <label className="btn btn-accent" htmlFor="vaccine-file-input">
+                <label
+                  className="btn btn-accent"
+                  htmlFor="vaccine-file-input"
+                  aria-disabled={!salonReady}
+                  style={salonReady ? undefined : { opacity: 0.6, cursor: "not-allowed" }}
+                >
                   <input
                     id="vaccine-file-input"
                     type="file"
                     accept="image/*"
                     style={{ display: "none" }}
+                    disabled={!salonReady}
                     onChange={handleVaccineFileChange}
                   />
                   <FileCheck2 size={16} />
@@ -1438,6 +1517,9 @@ function IntakeContent() {
                 </p>
               </div>
 
+              {/* The salon's terms must load before the waiver can be read, accepted or signed. */}
+              {salonAlert}
+
               {/* 1. Full Personalized Salon Agreement Document Shown Directly to Customer */}
               <div
                 style={{
@@ -1500,8 +1582,13 @@ function IntakeContent() {
                     lineHeight: 1.68,
                     color: "var(--ink-primary)",
                   }}
+                  id="waiver-full-text"
                 >
-                  {fullWaiverText}
+                  {salonReady
+                    ? fullWaiverText
+                    : salonState === "loading"
+                      ? t.demo.loading
+                      : t.demo.loadError}
                 </pre>
               </div>
 
@@ -1510,7 +1597,9 @@ function IntakeContent() {
                 <label className="check-row">
                   <input
                     type="checkbox"
+                    id="clause-matting-checkbox"
                     checked={acceptedMatting}
+                    disabled={!salonReady}
                     onChange={(e) => setAcceptedMatting(e.target.checked)}
                   />
                   <span>{t.intake.clauseMatting}</span>
@@ -1520,6 +1609,7 @@ function IntakeContent() {
                     <input
                       type="checkbox"
                       checked={acceptedSenior}
+                      disabled={!salonReady}
                       onChange={(e) => setAcceptedSenior(e.target.checked)}
                     />
                     <span>{t.intake.clauseSenior}</span>
@@ -1528,7 +1618,9 @@ function IntakeContent() {
                 <label className="check-row">
                   <input
                     type="checkbox"
+                    id="clause-cancel-checkbox"
                     checked={acceptedCancel}
+                    disabled={!salonReady}
                     onChange={(e) => setAcceptedCancel(e.target.checked)}
                   />
                   <span>{t.intake.clauseCancel}</span>
@@ -1579,13 +1671,20 @@ function IntakeContent() {
               </div>
 
               {/* 4. Dual-Mode Customer E-Signature (Draw or Type) */}
-              <SignaturePad
-                onChange={setSignatureDataUrl}
-                hintLabel={t.intake.signBelow}
-                clearLabel={t.intake.clearSig}
-                defaultTypedName={ownerName}
-                locale={locale}
-              />
+              {salonReady ? (
+                <SignaturePad
+                  key={termsVersion}
+                  onChange={setSignatureDataUrl}
+                  hintLabel={t.intake.signBelow}
+                  clearLabel={t.intake.clearSig}
+                  defaultTypedName={ownerName}
+                  locale={locale}
+                />
+              ) : (
+                <p id="signature-unavailable" style={{ color: "var(--ink-muted)", fontSize: "0.88rem" }}>
+                  {salonState === "loading" ? t.demo.loading : t.demo.loadError}
+                </p>
+              )}
 
               {errorAlert}
 
@@ -1602,7 +1701,7 @@ function IntakeContent() {
                   type="button"
                   className="btn btn-accent"
                   id="submit-intake-btn"
-                  disabled={submitting || verifyingVaccine}
+                  disabled={submitting || verifyingVaccine || !salonReady}
                   onClick={handleSubmitAll}
                 >
                   <CheckCircle2 size={16} />

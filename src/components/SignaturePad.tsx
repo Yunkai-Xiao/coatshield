@@ -178,7 +178,7 @@ export function SignaturePad({
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <span style={{ fontSize: "0.88rem", fontWeight: 600 }}>{hintLabel}</span>
           {isSigned && (
-            <span className="badge badge-sage" style={{ fontSize: "0.72rem" }}>
+            <span id="signature-signed-badge" className="badge badge-sage" style={{ fontSize: "0.72rem" }}>
               <CheckCircle2 size={12} />
               {locale === "zh" ? "已签字" : "Signed"}
             </span>

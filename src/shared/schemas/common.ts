@@ -22,14 +22,22 @@ export const IMAGE_LIMITS = {
 // Control characters other than tab (\u0009) and newline (\u000A).
 const CONTROL_CHARS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/;
 
-/** Trimmed, length-bounded text without control characters (tab and newline allowed). */
+// Half of a UTF-16 surrogate pair on its own: not a Unicode character, so it cannot be stored as
+// UTF-8 (Postgres rejects it in text and jsonb). Every store must refuse the same input.
+const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+
+/**
+ * Trimmed, length-bounded text without control characters (tab and newline allowed) and without
+ * ill-formed Unicode (lone surrogates).
+ */
 export function text(max: number, min = 0) {
   return z
     .string()
     .trim()
     .min(min)
     .max(max)
-    .refine((v) => !CONTROL_CHARS.test(v), { message: "Contains control characters" });
+    .refine((v) => !CONTROL_CHARS.test(v), { message: "Contains control characters" })
+    .refine((v) => !LONE_SURROGATE.test(v), { message: "Contains invalid characters" });
 }
 
 type ImageMime = "jpeg" | "png" | "webp";

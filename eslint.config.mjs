@@ -72,15 +72,19 @@ const IMPLS = {
     "@/server/repos/json/**",
     "@/server/repos/memory",
     "@/server/ai/provider",
+    "@/server/repos/postgres",
+    "@/server/repos/postgres/**",
     "**/repos/json",
     "**/repos/json/**",
     "**/repos/memory",
     "**/ai/provider",
+    "**/repos/postgres",
+    "**/repos/postgres/**",
   ],
   message: IMPLS_MESSAGE,
 };
 const IMPLS_RELATIVE = {
-  regex: "^\\.\\.?/(.*/)?(repos/(json|memory)|ai/provider)(/.*)?$",
+  regex: "^\\.\\.?/(.*/)?(repos/(json|memory|postgres)|ai/provider)(/.*)?$",
   message: IMPLS_MESSAGE,
 };
 
@@ -95,13 +99,15 @@ const HANDLER_INTERNALS = {
     "@/server/log",
     "@/server/errors",
     "@/server/demo-sid",
+    "@/server/demo",
+    "@/server/demo/**",
   ],
   message: HANDLER_MESSAGE,
 };
 // The same modules by relative path (e.g. "../../../../server/config/env").
 const HANDLER_INTERNALS_RELATIVE = {
   regex:
-    "^\\.\\.?/(.*/)?server/((repos|ai|services|config)(/.*)?|log|errors|demo-sid)$",
+    "^\\.\\.?/(.*/)?server/((repos|ai|services|config|demo)(/.*)?|log|errors|demo-sid)$",
   message: HANDLER_MESSAGE,
 };
 
@@ -130,6 +136,20 @@ const NO_USE_CLIENT = {
   selector: "ExpressionStatement[directive='use client']",
   message: "Server and shared code must not be a client module.",
 };
+const INSTRUMENTATION_MESSAGE =
+  "src/instrumentation.ts may import only ./server/log, and types from next.";
+// Allowlist: any import source other than exactly "./server/log" or "next" is restricted.
+const ONLY_LOGGER = { regex: "^(?!([.]/server/log|next)$)", message: INSTRUMENTATION_MESSAGE };
+const INSTRUMENTATION_SYNTAX = [
+  { selector: "ImportDeclaration[source.value='next'][importKind!='type']", message: INSTRUMENTATION_MESSAGE },
+  // Re-exports count too: `export * from "next"`, `export { default } from "next"`.
+  { selector: "ExportNamedDeclaration[source.value='next'][exportKind!='type']", message: INSTRUMENTATION_MESSAGE },
+  { selector: "ExportAllDeclaration[source.value='next']", message: INSTRUMENTATION_MESSAGE },
+  { selector: "ImportExpression", message: INSTRUMENTATION_MESSAGE },
+  // Type-level imports too: `typeof import("./server/container")`.
+  { selector: "TSImportType", message: INSTRUMENTATION_MESSAGE },
+  { selector: "CallExpression[callee.name='require']", message: INSTRUMENTATION_MESSAGE },
+];
 const NO_DYNAMIC_SERVER = {
   selector: "ImportExpression[source.value=/^[@.]+[/](.*[/])?server([/]|$)/]",
   message: "UI and shared code must call the HTTP API (/api/v1), not import src/server/**.",
@@ -144,6 +164,7 @@ const NO_DYNAMIC_IMPLS = [
   "[/]repos[/]json([/].*)?$",
   "[/]repos[/]memory$",
   "[/]ai[/]provider$",
+  "[/]repos[/]postgres([/].*)?$",
 ].map((p) => dynamicImportBan(p, IMPLS_MESSAGE));
 const NO_DYNAMIC_HANDLER_INTERNALS = [
   "server[/]repos([/].*)?$",
@@ -153,6 +174,7 @@ const NO_DYNAMIC_HANDLER_INTERNALS = [
   "server[/]log$",
   "server[/]errors$",
   "server[/]demo-sid$",
+  "server[/]demo([/].*)?$",
 ].map((p) => dynamicImportBan(p, HANDLER_MESSAGE));
 
 // The SEO exception: only these public, non-secret variables, and only as process.env.NAME.
@@ -227,17 +249,44 @@ const NO_PROCESS_MODULE = [
   },
 ];
 
+// The database driver: only src/server/repos/postgres/** may load it (static, import(), require()).
+const DB_MESSAGE = "Only src/server/repos/postgres/** may import the database driver.";
+const DB_DRIVER = [{ name: "postgres", message: DB_MESSAGE }];
+const DB_DRIVER_SUBPATHS = { group: ["postgres/*"], message: DB_MESSAGE };
+const NO_DYNAMIC_DB = [
+  { selector: "ImportExpression[source.value=/^postgres([/].*)?$/]", message: DB_MESSAGE },
+  {
+    selector: "CallExpression[callee.name='require'][arguments.0.value=/^postgres([/].*)?$/]",
+    message: DB_MESSAGE,
+  },
+];
+// Inside the Postgres repos: tagged templates only, so every value is a parameter.
+const NO_SQL_UNSAFE = {
+  selector: "CallExpression[callee.property.name='unsafe']",
+  message: "No raw SQL strings in src: use the tagged template.",
+};
+
 /**
  * One block's complete no-restricted-imports / no-restricted-syntax lists. By default it also
  * bans the filesystem (static, import() and require()) and every environment read (process.env,
  * the process module); `fs: "allow"` is for the repos, `env: "public"` for the two SEO files and
- * `env: "allow"` for src/server/config/env.ts.
+ * `env: "allow"` for src/server/config/env.ts. The database driver is banned too unless
+ * `db: "allow"` (src/server/repos/postgres/** only).
  */
-function boundary(files, { patterns = [], syntax = [], ignores, fs = "deny", env = "deny" } = {}) {
-  const paths = [...(fs === "deny" ? FS : []), ...(env === "allow" ? [] : PROCESS_MODULE)];
+function boundary(
+  files,
+  { patterns = [], syntax = [], ignores, fs = "deny", env = "deny", db = "deny" } = {}
+) {
+  const paths = [
+    ...(fs === "deny" ? FS : []),
+    ...(env === "allow" ? [] : PROCESS_MODULE),
+    ...(db === "deny" ? DB_DRIVER : []),
+  ];
+  const allPatterns = [...patterns, ...(db === "deny" ? [DB_DRIVER_SUBPATHS] : [])];
   const allSyntax = [
     ...syntax,
     ...(fs === "deny" ? NO_DYNAMIC_FS : []),
+    ...(db === "deny" ? NO_DYNAMIC_DB : []),
     ...(env === "deny" ? [NO_ENV] : env === "public" ? ONLY_PUBLIC_ENV : []),
     ...(env === "allow" ? [] : NO_PROCESS_MODULE),
   ];
@@ -245,7 +294,7 @@ function boundary(files, { patterns = [], syntax = [], ignores, fs = "deny", env
     files,
     ...(ignores ? { ignores } : {}),
     rules: {
-      "no-restricted-imports": ["error", { paths, patterns }],
+      "no-restricted-imports": ["error", { paths, patterns: allPatterns }],
       "no-restricted-syntax": ["error", ...allSyntax],
     },
   };
@@ -257,7 +306,7 @@ const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
 
-  // 0. Default for all of src (e.g. src/instrumentation.ts, src/proxy.ts): no env, no fs.
+  // 0. Default for all of src (e.g. src/proxy.ts): no env, no fs.
   boundary(["src/**"]),
   // 1. UI: pages, layouts, components. Data only over HTTP.
   boundary(["src/app/**", "src/components/**"], {
@@ -302,11 +351,18 @@ const eslintConfig = defineConfig([
     patterns: [...SERVER_UI, IMPLS, IMPLS_RELATIVE],
     syntax: [NO_USE_CLIENT, ...NO_DYNAMIC_UI, ...NO_DYNAMIC_IMPLS],
   }),
-  // 9. Repo implementations: the only place that touches the filesystem.
+  // 9. Repo implementations: the only place that touches the filesystem (9b narrows Postgres).
   boundary(["src/server/repos/**"], {
     patterns: [...SERVER_UI, NEXT],
     syntax: [NO_USE_CLIENT, ...NO_DYNAMIC_UI],
     fs: "allow",
+  }),
+  // 9b. The Postgres repos: the only place that loads the database driver. No filesystem, no
+  //     environment (the URL comes from config/env.ts through client.ts), no raw SQL strings.
+  boundary(["src/server/repos/postgres/**"], {
+    patterns: [...SERVER_UI, NEXT],
+    syntax: [NO_USE_CLIENT, ...NO_DYNAMIC_UI, NO_SQL_UNSAFE],
+    db: "allow",
   }),
   // 10. The only file that reads environment variables.
   boundary(["src/server/config/env.ts"], {
@@ -318,6 +374,11 @@ const eslintConfig = defineConfig([
   boundary(["src/server/container.ts"], {
     patterns: [...SERVER_UI, NEXT],
     syntax: [NO_USE_CLIENT, ...NO_DYNAMIC_UI],
+  }),
+  // 12. Next's instrumentation hook: the logger and nothing else.
+  boundary(["src/instrumentation.ts"], {
+    patterns: [ONLY_LOGGER],
+    syntax: [NO_USE_CLIENT, ...INSTRUMENTATION_SYNTAX],
   }),
 
   // Override default ignores of eslint-config-next.

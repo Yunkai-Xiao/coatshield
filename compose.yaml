@@ -1,0 +1,22 @@
+# Local development database only (`npm run db:up`). Throwaway credentials, bound to 127.0.0.1.
+# The init script creates the second database, coatshield_test, on first start.
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: coatshield
+    ports:
+      - "127.0.0.1:54329:5432"
+    healthcheck:
+      # TCP and the init-created test database: the entrypoint's first, socket-only server does not count.
+      test: ["CMD-SHELL", "pg_isready -U postgres -h 127.0.0.1 -d coatshield_test"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+    volumes:
+      - coatshield-db:/var/lib/postgresql/data
+      - ./scripts/db/docker-init.sql:/docker-entrypoint-initdb.d/10-test-db.sql:ro
+
+volumes:
+  coatshield-db:

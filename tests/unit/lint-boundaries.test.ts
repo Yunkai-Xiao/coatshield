@@ -72,6 +72,37 @@ const mustFail: [string, string][] = [
   ["src/server/services/zz-probe.ts", 'import { UI } from "../../content/marketing";\nexport const x = UI;\n'],
   ["src/server/zz-probe.ts", 'export const f = () => import("../components/Navbar");\n'],
   ["src/app/api/v1/zz/route.ts", 'import { Navbar } from "../../../../components/Navbar";\nexport const x = Navbar;\n'],
+  // Next's instrumentation hook may import only the logger (and types from next).
+  ["src/instrumentation.ts", 'import { intakeService } from "./server/container";\nexport const x = intakeService;\n'],
+  ["src/instrumentation.ts", 'import { serverEnv } from "./server/config/env";\nexport const x = serverEnv;\n'],
+  ["src/instrumentation.ts", 'import { handle } from "./server/http";\nexport const x = handle;\n'],
+  ["src/instrumentation.ts", 'import { logEvent } from "@/server/log";\nexport const x = logEvent;\n'],
+  ["src/instrumentation.ts", 'import { NextResponse } from "next/server";\nexport const x = NextResponse;\n'],
+  ["src/instrumentation.ts", 'import React from "react";\nexport const x = React;\n'],
+  ["src/instrumentation.ts", 'import { type Instrumentation } from "next";\nexport type X = Instrumentation.onRequestError;\n'],
+  ["src/instrumentation.ts", 'export const f = () => import("./server/log");\n'],
+  ["src/instrumentation.ts", 'export * from "next";\n'],
+  [
+    "src/instrumentation.ts",
+    'export type IntakeService = typeof import("./server/container").intakeService;\n',
+  ],
+  ["src/instrumentation.ts", 'export { default } from "next";\n'],
+  ["src/instrumentation.ts", USE_CLIENT + "export const x = 1;\n"],
+  // The database driver only in src/server/repos/postgres/**, and no raw SQL there (Phase 3a).
+  ["src/server/services/zz-probe.ts", 'import postgres from "postgres";\nexport const x = postgres;\n'],
+  ["src/app/api/v1/zz/route.ts", 'import postgres from "postgres";\nexport const x = postgres;\n'],
+  ["src/components/zz-probe.tsx", USE_CLIENT + 'import postgres from "postgres";\nexport const x = postgres;\n'],
+  ["src/server/services/zz-probe.ts", 'import { postgresRepos } from "@/server/repos/postgres";\nexport const x = postgresRepos;\n'],
+  ["src/server/services/zz-probe.ts", 'export const f = () => import("../repos/postgres");\n'],
+  ["src/server/services/zz-probe.ts", 'export const f = () => import("postgres");\n'],
+  ["src/server/repos/json/zz-probe.ts", 'const pg = require("postgres");\nexport const x = pg;\n'],
+  ["src/server/repos/postgres/zz-probe.ts", 'declare const sql: { unsafe(q: string): unknown };\nexport const x = sql.unsafe("x");\n'],
+  ["src/server/repos/postgres/zz-probe.ts", "export const x = process.env.DATABASE_URL;\n"],
+  ["src/server/repos/postgres/zz-probe.ts", 'import fs from "node:fs";\nexport const x = fs;\n'],
+  // Route handlers do not reach the demo seed data or limits (review round 1).
+  ["src/app/api/v1/zz/route.ts", 'import { DEMO_SALON } from "@/server/demo/seed-data";\nexport const x = DEMO_SALON;\n'],
+  ["src/app/api/v1/intakes/route.ts", 'import { MAX_SANDBOXES } from "../../../../server/demo/limits";\nexport const x = MAX_SANDBOXES;\n'],
+  ["src/app/api/v1/intakes/route.ts", 'export const f = () => import("@/server/demo/seed-data");\n'],
 ];
 
 const mustPass: [string, string][] = [
@@ -101,11 +132,22 @@ const mustPass: [string, string][] = [
   ["src/app/api/v1/zz/route.ts", 'export const f = () => import("@/server/container");\n'],
   ["src/server/config/env.ts", 'import { env } from "node:process";\nexport const x = env.X;\n'],
   ["src/server/repos/json/zz-probe.ts", 'export const f = () => import("node:fs/promises");\n'],
+  ["src/instrumentation.ts", 'export type { Instrumentation } from "next";\n'],
   ["src/server/services/zz-probe.ts", 'import type { IntakeRecord } from "../../lib/types";\nexport type X = IntakeRecord;\n'],
   ["src/instrumentation.ts", 'import { logEvent } from "./server/log";\nexport const x = logEvent;\n'],
   [
+    "src/instrumentation.ts",
+    'import type { Instrumentation } from "next";\nimport { errorFields, logEvent } from "./server/log";\nexport const x: [Instrumentation.onRequestError | null, unknown, unknown] = [null, errorFields, logEvent];\n',
+  ],
+  [
     "src/server/services/zz-probe.ts",
     'import type { Repos } from "@/server/repos/types";\nimport type { IntakeRecord } from "@/lib/types";\nexport type X = [Repos, IntakeRecord];\n',
+  ],
+  ["src/server/repos/postgres/zz-probe.ts", 'import postgres from "postgres";\nexport const x = postgres;\n'],
+  ["src/server/repos/postgres/zz-probe.ts", 'import { sandboxKey } from "./mapping";\nexport const x = sandboxKey;\n'],
+  [
+    "src/server/container.ts",
+    'import { postgresRepos } from "@/server/repos/postgres";\nexport const x = postgresRepos;\n',
   ],
 ];
 

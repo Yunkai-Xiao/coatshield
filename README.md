@@ -42,7 +42,9 @@ The public intake and Groomer Desk are a sandboxed demo ([plan](./docs/plans/202
 * **24-hour access.** A sandbox can no longer be opened 24 hours after its first write; the data itself is removed the next time that instance touches the store, or when the instance is recycled.
 * **Validated API.** Every route validates its body with zod schemas in `src/shared/schemas/` and caps body size (≤ 1.2 MB). The server recomputes the coat assessment, status and vaccine status instead of trusting the client.
 * **Photos are downsized in the browser** (1280 px JPEG) before upload; in demo mode no photo or vaccine document is sent for analysis.
-* **Instance-local storage.** Data lives in one serverless instance's `/tmp` and can reset at any time (cold start, redeploy). A durable database replaces it in roadmap Phase 3.
+* **Two storage modes, one switch (`DATABASE_URL`).**
+  * **Unset: JSON demo store.** Data lives in one serverless instance's `/tmp` (locally `./data`) and can reset at any time (cold start, redeploy).
+  * **Set: Postgres** (Supabase in production, behind our own server code; see [Database](#database)). Cards survive cold starts and redeploys and every instance sees them. On a visitor's first write, the three sample cards are copied into their sandbox; expired sandboxes are deleted when the next one is created. If the database is configured but unreachable the API answers `503 service_unavailable`; it never falls back to the JSON store.
 
 ## SEO & AEO
 
@@ -62,14 +64,18 @@ cp .env.example .env.local
 
 ## Development
 
-Node 24 (`.nvmrc`), npm. Plan: [`docs/plans/2026-12-01-phase-2-foundations.md`](./docs/plans/2026-12-01-phase-2-foundations.md).
+Node 24 (`.nvmrc`), npm. Plans: [`docs/plans/2026-12-01-phase-2-foundations.md`](./docs/plans/2026-12-01-phase-2-foundations.md), [`docs/plans/2026-12-01-phase-2b-e2e.md`](./docs/plans/2026-12-01-phase-2b-e2e.md).
 
 ```bash
 npm ci
-npm run check        # lint (0 errors) + typecheck + unit/route tests + build; CI runs the same on every push
-npm run test         # Vitest: unit, service, repo-contract, route-handler and lint-boundary tests
+npm run check        # lint (0 errors) + typecheck + unit/route/database tests + build + client-bundle scan; CI job `check`
+npm run test         # Vitest: unit, service, repo-contract, route-handler, lint-boundary and (with TEST_DATABASE_URL) database tests
 npm run test:watch
+npx playwright install chromium   # once per machine
+npm run test:e2e   # Playwright (Chromium): builds, starts the app on port 3100 in demo mode with a temp data dir
 ```
+
+`E2E_SKIP_BUILD=1 npm run test:e2e` reuses the existing build. Each run starts its own server (port 3100 must be free) with a fresh temp data directory that it deletes afterwards, and refuses to run unless the app reports demo mode. The browser can reach `127.0.0.1` only (a host-resolver rule plus a request router), redirects included. CI runs them on pull requests and on `main`.
 
 The API lives at `/api/v1` (paths in `src/shared/api/paths.ts`, response types in `src/shared/api/dto.ts`); the old `/api/*` paths are deprecated aliases (rewrites in `next.config.ts`). Tests never write to `./data` and never call an AI provider.
 
@@ -79,10 +85,12 @@ Layers (enforced by `eslint.config.mjs` and tested in `tests/unit/lint-boundarie
 | :--- | :--- | :--- |
 | `src/app/**`, `src/components/**` | UI: pages, layouts, components | Data only over HTTP (`/api/v1`): no `src/server` imports, no `fs`, no `process.env` |
 | `src/app/api/v1/**` | Route handlers | Parse → one service call → DTO; only `@/server/container`, `http`, `demo-session`, `dto` and `@/shared` |
-| `src/server/container.ts` | Composition root | The only file that picks implementations (Phase 3 swaps the repos here) |
+| `src/server/container.ts` | Composition root | The only file that picks implementations (JSON store, or Postgres when `DATABASE_URL` is set) |
 | `src/server/services/` | Business rules | No Next, no React, no `fs`, no `process.env`, no concrete repo |
 | `src/server/repos/types.ts` | Repo interfaces (async, scoped) | |
 | `src/server/repos/json/` | Sandboxed JSON demo store | The only code that touches the filesystem |
+| `src/server/repos/postgres/**` | Postgres repos, client, row mapping, seed | **The only code that imports the database driver** (`postgres`); tagged-template SQL only (`.unsafe()` is banned); no `fs`, no `process.env` |
+| `src/server/demo/` | Demo seed data (salon + 3 sample cards) and sandbox limits | Shared by both stores |
 | `src/server/repos/memory.ts` | In-memory repos for tests | |
 | `src/server/ai/` | `AiPort` interface + provider (Gemini / OpenAI / Anthropic / demo) | |
 | `src/server/config/env.ts` | Server environment | **The only file that reads env vars** (plus two public SEO files) |
@@ -90,13 +98,47 @@ Layers (enforced by `eslint.config.mjs` and tested in `tests/unit/lint-boundarie
 | `src/server/log.ts`, `errors.ts`, `dto.ts` | Logger (closed field set, no bodies or PII), HTTP errors, DTO mappers | |
 | `src/shared/**` | zod schemas, API paths and DTO types | Used by both sides: no Next, no React |
 | `src/lib/**` | Isomorphic library code and types | No `src/server` imports |
+| `src/instrumentation.ts` | Next's `onRequestError` hook | Imports only `./server/log`; logs route pattern, method and error class |
 
-## Local Development & Deployment
+## Database
+
+Plan: [`docs/plans/2026-12-01-phase-3-database.md`](./docs/plans/2026-12-01-phase-3-database.md). Without `DATABASE_URL` nothing below is needed: the app, `npm run check` and the browser tests run on the JSON demo store (the database suites are skipped).
+
+* **Schema:** `supabase/migrations/*.sql`, applied in name order by `scripts/db/migrate.ts` (one transaction per file, recorded with a checksum in `app.schema_migrations`). Tables live in schema `app`, which Supabase's Data API does not expose; row-level security is on with no policies and the API roles (`anon`, `authenticated`, `service_role`) have no privileges. Only our server reads and writes it. `npm run db:audit` checks this.
+* **Rules for migrations:** forward-only, and **an applied migration file is never edited** (the runner refuses to continue if one changed): add a new file instead. Every migration must work with the code that is currently deployed (add first, deploy, remove later).
+
+Local database (Docker, `compose.yaml`: `postgres:17` on `127.0.0.1:54329`, databases `coatshield` and `coatshield_test`):
+
+```bash
+npm run db:up        # start it (npm run db:down stops it)
+# .env.local (app + scripts):
+#   DATABASE_URL=postgres://postgres:postgres@127.0.0.1:54329/coatshield
+#   DATABASE_MIGRATION_URL=postgres://postgres:postgres@127.0.0.1:54329/coatshield
+# .env.test.local (database tests + smoke test):
+#   TEST_DATABASE_URL=postgres://postgres:postgres@127.0.0.1:54329/coatshield_test
+npm run db:migrate   # apply pending migrations (-- --status only reports)
+npm run db:seed      # the demo salon and its 3 sample cards (idempotent)
+npm run db:audit     # security audit of schema app
+npm run test         # with TEST_DATABASE_URL: also tests/db (rebuilds schema app in coatshield_test)
+npm run build && npm run smoke:db   # the production server on the test database
+```
+
+The database tests only accept a local host and a database whose name ends in `_test`. CI runs all of this against a throwaway `postgres:17` service container (`REQUIRE_DB_TESTS=1`: the database suites must not skip).
+
+**Production** (owner actions in the plan): `DATABASE_URL` (Supabase transaction pooler) is set only in Vercel; `DATABASE_MIGRATION_URL` (session pooler) only as a secret of the GitHub Environment `production`, whose deployment branches must be restricted to `main` only (no tag rule) **before** the secret is added: any workflow on any branch can name an environment, and this rule is what keeps the credential away from code not yet on `main` (the same for `preview`, if used). Never put either in a local file, an issue or a chat. Migrations run from GitHub → Actions → **DB migrate** → Run workflow on `main`, target `production`, confirm `migrate` (status, migrate, seed, audit). **Release order: migrate, then deploy.** `GET /api/v1/health` answers `{ "ok": true, "store": "postgres" | "json" }`, or 503 when the database is unreachable or not seeded. Functions run in `yul1` (Montréal, `vercel.json`), next to the database in Canada (Central).
+
+## Local Development
 
 ```bash
 npm install
 npm run dev
-
-# Production deploy to Vercel (recommended while GitHub repo uses SHA-256 object format):
-npx vercel --prod
 ```
+
+## Deploys
+
+1. **Today:** production ([https://coatshield.vercel.app](https://coatshield.vercel.app)) is deployed by hand from a clean checkout of `main` with `npx vercel --prod`. Run `npm run check` and `npm run test:e2e` first.
+2. **Owner action, not automated:** connect the Vercel project to the GitHub repository (Vercel → project → Settings → Git, production branch `main`). After that every branch push gets a preview URL and a merge to `main` deploys production; the manual command is then only a fallback.
+3. **Previews:** `noindex` (`VERCEL_ENV=preview`), demo mode (do not add AI keys to the Preview environment), their own `/tmp` data. `COATSHIELD_DATA_DIR` must stay unset on Vercel.
+4. **Gates:** CI runs both `check` and `e2e` on every pull request (including forks) and on every push to `main`; pushes to other branches run nothing until a pull request is open. Neither job has a skip condition, so a required check can never pass by being skipped. Owner action: require both checks on `main` once each has passed once.
+5. **Node:** CI and local development use Node 24 (`.nvmrc`); the Vercel project runs Node 26.x; there is deliberately no `engines` field.
+6. **Rolling back:** redeploy the previous commit, or promote the previous deployment in the Vercel dashboard. On the JSON store, demo data is instance-local and is lost on every deploy either way. On Postgres, roll back code only: migrations are forward-only and every one must work with the previous deploy.
