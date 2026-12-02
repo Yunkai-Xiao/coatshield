@@ -54,6 +54,19 @@ describe("serverEnv", () => {
     expect(serverEnv.supabasePublishableKey()).toBe("sb_publishable_test");
   });
 
+  test("test-login values are undefined when unset or empty, and read at call time", () => {
+    expect(serverEnv.authTestLoginEmail()).toBeUndefined();
+    expect(serverEnv.authTestLoginPassword()).toBeUndefined();
+    vi.stubEnv("AUTH_TEST_LOGIN_EMAIL", "");
+    vi.stubEnv("AUTH_TEST_LOGIN_PASSWORD", "");
+    expect(serverEnv.authTestLoginEmail()).toBeUndefined();
+    expect(serverEnv.authTestLoginPassword()).toBeUndefined();
+    vi.stubEnv("AUTH_TEST_LOGIN_EMAIL", "tl@example.test");
+    vi.stubEnv("AUTH_TEST_LOGIN_PASSWORD", "  spaced pw  ");
+    expect(serverEnv.authTestLoginEmail()).toBe("tl@example.test");
+    expect(serverEnv.authTestLoginPassword()).toBe("  spaced pw  ");
+  });
+
   test("keys are read at call time", () => {
     expect(serverEnv.aiKey("anthropic")).toBeUndefined();
     vi.stubEnv("ANTHROPIC_API_KEY", "test-key");

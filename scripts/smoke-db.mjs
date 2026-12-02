@@ -58,6 +58,8 @@ const server = spawn(process.execPath, [NEXT_BIN, "start", "-p", String(PORT), "
     ANTHROPIC_API_KEY: "",
     SUPABASE_URL: "",
     SUPABASE_PUBLISHABLE_KEY: "",
+    AUTH_TEST_LOGIN_EMAIL: "",
+    AUTH_TEST_LOGIN_PASSWORD: "",
     NEXT_TELEMETRY_DISABLED: "1",
   },
   stdio: ["ignore", "ignore", "inherit"],

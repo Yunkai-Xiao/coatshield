@@ -31,6 +31,8 @@ function serverEnv(dataDir: string): NodeJS.ProcessEnv {
     // Sign-in stays off here (tests/e2e-auth turns it on), even if .env.local sets Supabase values.
     SUPABASE_URL: "",
     SUPABASE_PUBLISHABLE_KEY: "",
+    AUTH_TEST_LOGIN_EMAIL: "",
+    AUTH_TEST_LOGIN_PASSWORD: "",
     // Analytics stays off (ANALYTICS_ENABLED), even if the shell or .env.local sets VERCEL_ENV.
     VERCEL_ENV: "",
     COATSHIELD_DATA_DIR: dataDir,

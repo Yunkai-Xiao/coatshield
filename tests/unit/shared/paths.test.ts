@@ -13,6 +13,7 @@ test("the API lives under /api/v1", () => {
   expect(apiPaths.me).toBe("/api/v1/me");
   expect(apiPaths.authEmail).toBe("/api/v1/auth/email");
   expect(apiPaths.authConfirm).toBe("/api/v1/auth/confirm");
+  expect(apiPaths.authPassword).toBe("/api/v1/auth/password");
   expect(apiPaths.authLogout).toBe("/api/v1/auth/logout");
 });
 

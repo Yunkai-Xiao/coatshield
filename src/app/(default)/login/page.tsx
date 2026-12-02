@@ -5,8 +5,9 @@ import { AlertCircle } from "lucide-react";
 import { Suspense, useEffect, useState, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
 import { useLocale } from "@/components/LocaleProvider";
+import { PasswordSignInForm } from "@/components/auth/PasswordSignInForm";
 import { fetchMe, postJson } from "@/components/auth/auth-api";
-import type { ApiErrorCode, ConfirmResponse } from "@/shared/api/dto";
+import type { ApiErrorCode, AuthMethod, ConfirmResponse } from "@/shared/api/dto";
 import { apiPaths } from "@/shared/api/paths";
 import { AFTER_LOGIN_PATH } from "@/shared/auth/constants";
 import { safeNextPath } from "@/shared/auth/next-path";
@@ -26,6 +27,8 @@ function LoginContent() {
   // Normalised here, so an over-long or odd ?next= can never make the request invalid.
   const next = safeNextPath(useSearchParams().get("next"));
   const [phase, setPhase] = useState<Phase>("checking");
+  // The sign-in methods that are on (from /api/v1/me): the email-code form, the test login, or both.
+  const [methods, setMethods] = useState<AuthMethod[]>([]);
   const [email, setEmail] = useState("");
   // The address the code was sent to: the code phase verifies against it, not the editable field.
   const [sentTo, setSentTo] = useState("");
@@ -34,6 +37,9 @@ function LoginContent() {
   const [haveCode, setHaveCode] = useState(false);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
+  // The password form's request in flight: the email form waits for it (one sign-in at a time).
+  const [passwordBusy, setPasswordBusy] = useState(false);
+  const emailLocked = busy || passwordBusy;
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
 
@@ -44,7 +50,10 @@ function LoginContent() {
       if (me === null) setPhase("loadError");
       else if (!me.auth.enabled) setPhase("unavailable");
       else if (me.user) window.location.replace(next);
-      else setPhase("email");
+      else {
+        setMethods(me.auth.methods);
+        setPhase("email");
+      }
     });
     return () => {
       live = false;
@@ -53,6 +62,7 @@ function LoginContent() {
 
   async function sendEmail(event: FormEvent) {
     event.preventDefault();
+    if (emailLocked) return;
     const submitted = email;
     setBusy(true);
     setError(null);
@@ -123,7 +133,7 @@ function LoginContent() {
             </div>
           )}
 
-          {phase === "email" && (
+          {phase === "email" && methods.includes("email") && (
             <form id="login-email-form" className="stack-6" onSubmit={sendEmail} noValidate>
               <div className="stack-2">
                 <h1 className="page-title">{t.auth.loginTitle}</h1>
@@ -141,7 +151,7 @@ function LoginContent() {
                     inputMode="email"
                     required
                     maxLength={254}
-                    readOnly={busy}
+                    readOnly={emailLocked}
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                   />
@@ -156,7 +166,7 @@ function LoginContent() {
                   type="submit"
                   id="login-send"
                   className="btn btn-primary btn-block"
-                  disabled={busy || email.trim() === ""}
+                  disabled={emailLocked || email.trim() === ""}
                 >
                   {busy ? t.auth.sending : t.auth.sendLink}
                 </button>
@@ -165,7 +175,7 @@ function LoginContent() {
                     type="button"
                     id="login-have-code"
                     className="btn btn-quiet btn-sm"
-                    disabled={busy}
+                    disabled={emailLocked}
                     onClick={() => {
                       setError(null);
                       setSentTo(email.trim().toLowerCase());
@@ -188,6 +198,18 @@ function LoginContent() {
                 </p>
               </div>
             </form>
+          )}
+
+          {phase === "email" && methods.includes("password") && (
+            <>
+              {methods.includes("email") && <hr className="divider" />}
+              <PasswordSignInForm
+                next={next}
+                standalone={!methods.includes("email")}
+                disabled={busy}
+                onBusyChange={setPasswordBusy}
+              />
+            </>
           )}
 
           {phase === "code" && (

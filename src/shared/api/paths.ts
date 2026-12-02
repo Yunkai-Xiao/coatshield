@@ -12,5 +12,6 @@ export const apiPaths = {
   me: `${API_BASE}/me`,
   authEmail: `${API_BASE}/auth/email`,
   authConfirm: `${API_BASE}/auth/confirm`,
+  authPassword: `${API_BASE}/auth/password`,
   authLogout: `${API_BASE}/auth/logout`,
 } as const;

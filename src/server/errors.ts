@@ -63,6 +63,10 @@ export const authUnavailable = () =>
 export const invalidToken = () =>
   new HttpError(401, "invalid_token", "The sign-in link or code is invalid or has expired");
 
+/** The test login: one answer for a wrong address and a wrong password. */
+export const invalidCredentials = () =>
+  new HttpError(401, "invalid_credentials", "Email or password is incorrect");
+
 /** An AI provider answered with a non-2xx status. Carries only the provider and the status. */
 export class ProviderHttpError extends Error {
   constructor(

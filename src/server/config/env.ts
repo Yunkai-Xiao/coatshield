@@ -59,6 +59,17 @@ export const serverEnv = {
   supabasePublishableKey(): string | undefined {
     return process.env.SUPABASE_PUBLISHABLE_KEY || undefined;
   },
+  /**
+   * Stopgap test account (docs/plans/2026-12-02-test-login.md): its email address. On only when
+   * this, authTestLoginPassword() and databaseUrl() are all set. Treat as a secret: never log it.
+   */
+  authTestLoginEmail(): string | undefined {
+    return process.env.AUTH_TEST_LOGIN_EMAIL || undefined;
+  },
+  /** Stopgap test account: its password (8 to 128 characters, used as set). A secret: never log it. */
+  authTestLoginPassword(): string | undefined {
+    return process.env.AUTH_TEST_LOGIN_PASSWORD || undefined;
+  },
   /** Tests only: redirects the demo store. Must stay unset on Vercel. */
   dataDirOverride(): string | undefined {
     return process.env.COATSHIELD_DATA_DIR || undefined;

@@ -1,8 +1,10 @@
 // Starts the sign-in browser-test run: migrates and seeds the local test database, starts the
-// stand-in identity provider, then the production build on Postgres with sign-in on. Refuses to
+// stand-in identity provider, then the production build on Postgres with both sign-in methods on
+// (email code and the test login, with a made-up pair). Refuses to
 // run against anything but the checked local _test database, and unless the app reports sign-in
 // on and demo AI. Returns the teardown.
 import { spawnSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import type { FullConfig } from "@playwright/test";
@@ -14,7 +16,7 @@ import {
 import { assertDemoMode } from "../e2e/global-setup";
 import { portInUse, ROOT, startNextServer } from "../e2e/server";
 import { startFakeGoTrue } from "../helpers/fake-gotrue";
-import { AUTH_BASE_URL, AUTH_PORT, FAKE_GOTRUE_ENV } from "./env";
+import { AUTH_BASE_URL, AUTH_PORT, FAKE_GOTRUE_ENV, TEST_LOGIN_EMAIL_ENV, TEST_LOGIN_PASSWORD_ENV } from "./env";
 
 const TSX = path.join(ROOT, "node_modules", "tsx", "dist", "cli.mjs");
 
@@ -45,6 +47,11 @@ export default async function globalSetup(config: FullConfig): Promise<() => Pro
 
   const fake = await startFakeGoTrue();
   process.env[FAKE_GOTRUE_ENV] = fake.url;
+  // Made up per run and never printed; handed to the workers like the stand-in's URL.
+  const testLoginEmail = `e2e-tl-${randomUUID().slice(0, 12)}@example.test`;
+  const testLoginPassword = randomUUID();
+  process.env[TEST_LOGIN_EMAIL_ENV] = testLoginEmail;
+  process.env[TEST_LOGIN_PASSWORD_ENV] = testLoginPassword;
 
   // Blank, not deleted: Next would reload a deleted variable from .env.local.
   const env: NodeJS.ProcessEnv = {
@@ -52,6 +59,8 @@ export default async function globalSetup(config: FullConfig): Promise<() => Pro
     DATABASE_URL: url,
     SUPABASE_URL: fake.url,
     SUPABASE_PUBLISHABLE_KEY: "test-key",
+    AUTH_TEST_LOGIN_EMAIL: testLoginEmail,
+    AUTH_TEST_LOGIN_PASSWORD: testLoginPassword,
     AI_PROVIDER: "demo",
     GEMINI_API_KEY: "",
     OPENAI_API_KEY: "",
@@ -69,8 +78,11 @@ export default async function globalSetup(config: FullConfig): Promise<() => Pro
       env,
       check: async () => {
         const res = await fetch(`${AUTH_BASE_URL}/api/v1/me`);
-        const body = (await res.json().catch(() => null)) as { auth?: { enabled?: boolean } } | null;
-        if (!res.ok || body?.auth?.enabled !== true) {
+        const body = (await res.json().catch(() => null)) as {
+          auth?: { enabled?: boolean; methods?: string[] };
+        } | null;
+        const methods = body?.auth?.methods ?? [];
+        if (!res.ok || body?.auth?.enabled !== true || !methods.includes("email") || !methods.includes("password")) {
           throw new Error(`Refusing to run: sign-in is not on in the server under test (status ${res.status})`);
         }
         await assertDemoMode(AUTH_BASE_URL);
