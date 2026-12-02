@@ -109,6 +109,7 @@ All classes are plain CSS. States: default · hover · `:focus-visible` (outline
 | `.cta-band` | Muted band: heading, one sentence, one primary and at most one secondary button; stacks with `.btn-block` ≤640px. | closing section |
 | `.breadcrumb` | `<nav aria-label><ol>` with CSS `/` separators. | template page |
 | `.kicker` | Sentence-case line above an h1 saying who the page is for (`--text-ui`, secondary ink). Replaces `.eyebrow`. | hero |
+| `.divider` | `<hr>` hairline with `--space-6` above and below, between two parts of one panel. | the two sign-in methods |
 | `.stack-2/3/4/6` | Vertical stack with that spacing step. | — |
 | `.cluster` | Wrapping row, gap `--space-3`. | button rows |
 | `.split` | Space-between row that stacks at ≤640px. | section header + action |

@@ -442,6 +442,11 @@ export interface UIStrings {
     verifyCode: string;
     useDifferentEmail: string;
     haveCode: string;
+    passwordTitle: string;
+    passwordHint: string;
+    passwordLabel: string;
+    passwordSubmit: string;
+    errorCredentials: string;
     confirmTitle: string;
     confirmBody: string;
     confirmButton: string;
@@ -826,6 +831,11 @@ export const UI: Record<Locale, UIStrings> = {
       verifyCode: "Verify and sign in",
       useDifferentEmail: "Use a different email",
       haveCode: "I already have a code",
+      passwordTitle: "Sign in with a password",
+      passwordHint: "For test accounts only.",
+      passwordLabel: "Password",
+      passwordSubmit: "Sign in",
+      errorCredentials: "The email or password is incorrect.",
       confirmTitle: "Finish signing in",
       confirmBody: "Press the button to sign in on this device.",
       confirmButton: "Continue",
@@ -1196,6 +1206,11 @@ export const UI: Record<Locale, UIStrings> = {
       verifyCode: "验证并登录",
       useDifferentEmail: "换一个邮箱",
       haveCode: "我已有验证码",
+      passwordTitle: "使用密码登录",
+      passwordHint: "仅供测试账号使用。",
+      passwordLabel: "密码",
+      passwordSubmit: "登录",
+      errorCredentials: "邮箱或密码不正确。",
       confirmTitle: "完成登录",
       confirmBody: "点击按钮，在此设备上登录。",
       confirmButton: "继续",
@@ -1568,6 +1583,11 @@ export const UI: Record<Locale, UIStrings> = {
       verifyCode: "確認してログイン",
       useDifferentEmail: "別のメールアドレスを使う",
       haveCode: "コードをお持ちの方",
+      passwordTitle: "パスワードでログイン",
+      passwordHint: "テスト用アカウント専用です。",
+      passwordLabel: "パスワード",
+      passwordSubmit: "ログイン",
+      errorCredentials: "メールアドレスまたはパスワードが正しくありません。",
       confirmTitle: "ログインを完了",
       confirmBody: "ボタンを押して、この端末でログインします。",
       confirmButton: "続ける",
@@ -1941,6 +1961,11 @@ export const UI: Record<Locale, UIStrings> = {
       verifyCode: "확인 후 로그인",
       useDifferentEmail: "다른 이메일 사용",
       haveCode: "이미 코드가 있어요",
+      passwordTitle: "비밀번호로 로그인",
+      passwordHint: "테스트 계정 전용입니다.",
+      passwordLabel: "비밀번호",
+      passwordSubmit: "로그인",
+      errorCredentials: "이메일 또는 비밀번호가 올바르지 않습니다.",
       confirmTitle: "로그인 완료",
       confirmBody: "버튼을 눌러 이 기기에서 로그인하세요.",
       confirmButton: "계속",

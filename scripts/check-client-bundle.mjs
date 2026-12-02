@@ -14,6 +14,8 @@ const FORBIDDEN = [
   "app.users",
   "SUPABASE_URL",
   "SUPABASE_PUBLISHABLE_KEY",
+  "AUTH_TEST_LOGIN_EMAIL",
+  "AUTH_TEST_LOGIN_PASSWORD",
   "/auth/v1/",
   "postgres://",
   "postgresql://",

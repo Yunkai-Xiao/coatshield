@@ -822,3 +822,10 @@
 .page-loading {
   min-height: 60vh;
 }
+
+/* A hairline between two parts of one panel (the two sign-in methods on /login). */
+.divider {
+  border: 0;
+  border-top: 1px solid var(--border-hairline);
+  margin: var(--space-6) 0;
+}

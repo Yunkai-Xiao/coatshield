@@ -2,7 +2,7 @@
 // browser suite): /me says sign-in is off, the mutations answer 503, the CSRF guard still runs.
 import { describe, expect, test } from "vitest";
 import { call, jsonRequest, newVisitor } from "../helpers/visitor";
-import { authConfirm, authEmail, authLogout, me } from "./routes";
+import { authConfirm, authEmail, authLogout, authPassword, me } from "./routes";
 
 const SAME_ORIGIN = { origin: "http://test.local" };
 
@@ -17,6 +17,7 @@ describe("auth API with sign-in off", () => {
   test.each([
     ["email", () => authEmail.POST(jsonRequest("POST", "/api/v1/auth/email", { email: "a@example.test" }, SAME_ORIGIN))],
     ["confirm", () => authConfirm.POST(jsonRequest("POST", "/api/v1/auth/confirm", { email: "a@example.test", code: "123456" }, SAME_ORIGIN))],
+    ["password", () => authPassword.POST(jsonRequest("POST", "/api/v1/auth/password", { email: "a@example.test", password: "not-configured" }, SAME_ORIGIN))],
   ])("POST %s → 503 auth_unavailable", async (_name, send) => {
     const res = await call(null, send);
     expect(res.status).toBe(503);
@@ -40,6 +41,7 @@ describe("auth API with sign-in off", () => {
   test.each([
     ["email", authEmail.POST, { email: "a@example.test" }],
     ["confirm", authConfirm.POST, { email: "a@example.test", code: "123456" }],
+    ["password", authPassword.POST, { email: "a@example.test", password: "x" }],
     ["logout", authLogout.POST, {}],
   ])("POST %s without a same-origin Origin → 403 bad_origin", async (name, post, body) => {
     for (const headers of [{}, { origin: "https://evil.test" }, { origin: "null" }] as Record<string, string>[]) {
@@ -47,6 +49,14 @@ describe("auth API with sign-in off", () => {
       expect(res.status).toBe(403);
       expect((await res.json()).code).toBe("bad_origin");
     }
+  });
+
+  test("an empty password → 400 invalid_body", async () => {
+    const res = await call(null, () =>
+      authPassword.POST(jsonRequest("POST", "/api/v1/auth/password", { email: "a@example.test", password: "" }, SAME_ORIGIN))
+    );
+    expect(res.status).toBe(400);
+    expect((await res.json()).code).toBe("invalid_body");
   });
 
   test("a text/plain body → 415", async () => {
