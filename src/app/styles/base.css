@@ -56,6 +56,14 @@ img {
   max-width: 100%;
 }
 
+/* A fieldset groups controls (and disables them together) without drawing a box. */
+fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
 ul,
 ol {
   list-style: none;

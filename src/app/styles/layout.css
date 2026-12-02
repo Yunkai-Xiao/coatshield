@@ -551,19 +551,13 @@
   }
 
   /* A "Print" button that prints one region (the desk's signed agreement) sets html.print-isolate
-     until afterprint: everything else on the page stays off paper, including other owners' cards. */
-  html.print-isolate body * {
-    visibility: hidden;
-  }
-
-  html.print-isolate .print-region,
-  html.print-isolate .print-region * {
-    visibility: visible;
+     until afterprint: everything else on the page stays off paper, including other owners' cards.
+     display: none (not visibility) so hidden blocks keep no height and the region paginates normally. */
+  html.print-isolate body *:not(.print-region):not(.print-region *):not(:has(.print-region)) {
+    display: none !important;
   }
 
   html.print-isolate .print-region {
-    position: absolute;
-    inset: 0 0 auto 0;
     border: none;
   }
 }

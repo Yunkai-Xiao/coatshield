@@ -1,6 +1,6 @@
 # UI design system and product-wide UI repair
 
-- Status: approved (implementer review; open-question defaults accepted)
+- Status: implemented (2 review rounds; see Review log). Follow-ups A2 and F1 deferred.
 - Date: 2026-12-02
 - Task: The owner says the UI has become messy and unprofessional after the SEO, auth and rename releases. Write down a design system, then repair every page against it (all P1 and P2 findings of `docs/design/ui-audit-2026-12-02.md` except A2), and add guards so the drift cannot return.
 
@@ -442,7 +442,28 @@ Reports: `.reviews/claude-ui-design-review-010bf3/round-1/{codex,agy}.md`. Both 
 | R19 | `notFound()` inside the default layout shows a second brand mark and language bar (Antigravity P3) | Yes | **Fix.** `NotFoundBody standalone={false}` there; the standalone version keeps both. |
 | R20 | Dead `.sample-strip` / `.sample-chip` CSS and two stale comments (Antigravity P3) | Yes | **Fix.** Deleted / corrected. |
 
-Follow-ups (not this branch): **A2** store the accepted agreement text and version with the intake; **F1** vaccine integrity: an `expired` status, and a server-issued verification result referenced at submission.
+### Round 2 (2026-12-02): Codex REQUEST_CHANGES, Antigravity REQUEST_CHANGES
+
+Reports: `.reviews/claude-ui-design-review-010bf3/round-2/{codex,agy}.md` (196 tiles, 0 automatic problems). Round 1's fixes were not reopened; the new findings are mostly older intake logic the round-1 changes made visible. This was the one re-review the loop allows: everything below was verified and fixed or deferred without a third round, and checked with lint, typecheck, 597 unit tests, 45 browser tests, the bundle check and a fresh screenshot run (0 problems, now with touch emulation and a 44px check).
+
+| # | Finding (who) | Verified | Decision |
+| :-- | :-- | :-- | :-- |
+| S1 | Translated owner notes show `.env.local` / API-key setup text on the desk (Codex P1, Antigravity P1) | Yes: `translateCustomNotes` fallback | **Fix.** The fallback returns the owner's words in every language; the desk adds "As written: no translation in the demo" (four languages) and marks the quote with the original language. |
+| S2 | Switching sample pet keeps the previous pet's vaccine record; a pending verification can fill the new pet's form (Codex P1) | Yes | **Fix.** `clearPetRecords` on a sample switch or a new photo: cancels the pending verification and clears the record. e2e added. |
+| S3 | Receipt can differ from what was sent; Back during the POST drops the signature (Codex P1) | Yes | **Fix.** `goToStep` is a no-op while sending; stepper and Back are disabled; the receipt shows the name and signature captured at the click and the server's `createdAt`. |
+| S4 | Typed signature can show a different name from `signedByName` (Codex P1) | Yes, pre-existing (typed mode is on `main`) | **Defer** to A2 (waiver integrity): one authoritative signer name and the stored signed text belong together. |
+| S5 | Print isolation keeps hidden height, uses `position: absolute`, and the class can outlive the page (Antigravity P2) | Yes | **Fix.** `display: none` on everything that is not, and does not contain, `.print-region` (`:has()`); the region stays in flow. The class and the print timer are cleared on unmount. Print media check: only the waiver section, page height = content. |
+| S6 | A late photo result can leave an estimate for the previous breed (Codex P2, Antigravity P3) | Yes | **Fix.** When the result sets breed or weight, the estimate (and any running coat check) is invalidated. |
+| S7 | The local detector shows a dog-presence score as a breed match (Codex P2) | Yes, pre-existing heuristic, displayed by this branch | **Fix.** The local path drops the species-score blend and returns no percentage for the mixed-breed fallback. |
+| S8 | An empty pet name fails only after signing, with a generic error (Codex P2) | Yes | **Fix.** Step 1 Continue checks it (focus + `errPetName` in four languages); submission sends the owner back to step 1 if the stepper skipped it. e2e added. |
+| S9 | The generator can copy or print a negative fee (Codex P2) | Yes | **Fix.** The fee is clamped to a finite value of at least 0. |
+| S10 | Saving salon policies overwrites edits made during the save (Codex P2) | Yes | **Fix.** The fields sit in a `<fieldset disabled>` while saving (fieldset reset added to `base.css`). |
+| S11 | Mobile agreement and policy text is 14px (Codex P2) | Yes | **Fix.** The agreement box, the consent clauses and the policy paper use `--text-body` at ≤640px; the desk's signed copy uses `--text-ui`. |
+| S12 | Mobile screenshots run without touch, so `(pointer: coarse)` styles never show and targets are not measured (Codex P2) | Yes | **Fix.** The phone run uses `hasTouch` + `isMobile`, reports if `(pointer: coarse)` does not match, and flags controls under 44 × 44px. It found one (the desk's 43px "EN"): fixed with `min-width: var(--tap)`. |
+| S13 | `review.ps1` can screenshot another worktree's server on the same port (Codex P2) | Yes | **Fix.** A busy `-UiPort` is refused before launch, and a launched server that exited fails the run. |
+| S14 | Footer language links do not remember the choice like the header menu (Antigravity P3) | Yes | **Fix.** They call `setLocale` on click. |
+
+Follow-ups (not this branch): **A2** waiver integrity: store the accepted agreement text and version with the intake, with one authoritative signer name for typed signatures (S4); **F1** vaccine integrity: an `expired` status, and a server-issued verification result referenced at submission (R5, R6).
 
 ## Deviations
 

@@ -157,7 +157,7 @@
   border: 1px solid var(--border-strong);
   background: var(--bg-surface);
   font-family: var(--font-sans);
-  font-size: var(--text-sm);
+  font-size: var(--text-ui);
   line-height: 1.65;
   white-space: pre-wrap;
   overflow-wrap: anywhere;

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Suspense, useEffect, useMemo, useState } from "react";
+import React, { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import QRCode from "qrcode";
 import {
@@ -32,6 +32,10 @@ const RISK_BADGE: Record<MattingRisk, string> = {
   moderate: "badge-amber",
   low: "badge-sage",
 };
+
+function endPrintIsolation() {
+  document.documentElement.classList.remove("print-isolate");
+}
 
 function needsQuietSlot(item: IntakeRecord): boolean {
   return item.temperament.isSenior || item.temperament.isAnxious || item.temperament.reactiveToDogs;
@@ -395,53 +399,56 @@ function DashboardContent() {
                   <h2 className="card-title" id="desk-policies-title">
                     {d.policiesTitle}
                   </h2>
-                  <div className="field">
-                    <label htmlFor="desk-salon-name">{d.fieldSalonName}</label>
-                    <input
-                      id="desk-salon-name"
-                      className="input"
-                      autoComplete="organization"
-                      value={salonDraft.name}
-                      onChange={(e) => setSalonDraft({ ...salonDraft, name: e.target.value })}
-                    />
-                  </div>
-                  <div className="field">
-                    <label htmlFor="desk-city">{d.fieldCity}</label>
-                    <input
-                      id="desk-city"
-                      className="input"
-                      value={salonDraft.city}
-                      onChange={(e) => setSalonDraft({ ...salonDraft, city: e.target.value })}
-                    />
-                  </div>
-                  <div className="field-grid">
+                  {/* Frozen while saving, so an edit made meanwhile is never overwritten by the response. */}
+                  <fieldset className="stack-4" disabled={savingSalon}>
                     <div className="field">
-                      <label htmlFor="desk-demat-rate">{d.fieldDematRate}</label>
+                      <label htmlFor="desk-salon-name">{d.fieldSalonName}</label>
                       <input
-                        id="desk-demat-rate"
-                        type="number"
-                        inputMode="decimal"
+                        id="desk-salon-name"
                         className="input"
-                        value={salonDraft.dematRatePer15Min}
-                        onChange={(e) =>
-                          setSalonDraft({ ...salonDraft, dematRatePer15Min: Number(e.target.value) })
-                        }
+                        autoComplete="organization"
+                        value={salonDraft.name}
+                        onChange={(e) => setSalonDraft({ ...salonDraft, name: e.target.value })}
                       />
                     </div>
                     <div className="field">
-                      <label htmlFor="desk-cancel-hours">{d.fieldCancelHours}</label>
+                      <label htmlFor="desk-city">{d.fieldCity}</label>
                       <input
-                        id="desk-cancel-hours"
-                        type="number"
-                        inputMode="numeric"
+                        id="desk-city"
                         className="input"
-                        value={salonDraft.cancellationHours}
-                        onChange={(e) =>
-                          setSalonDraft({ ...salonDraft, cancellationHours: Number(e.target.value) })
-                        }
+                        value={salonDraft.city}
+                        onChange={(e) => setSalonDraft({ ...salonDraft, city: e.target.value })}
                       />
                     </div>
-                  </div>
+                    <div className="field-grid">
+                      <div className="field">
+                        <label htmlFor="desk-demat-rate">{d.fieldDematRate}</label>
+                        <input
+                          id="desk-demat-rate"
+                          type="number"
+                          inputMode="decimal"
+                          className="input"
+                          value={salonDraft.dematRatePer15Min}
+                          onChange={(e) =>
+                            setSalonDraft({ ...salonDraft, dematRatePer15Min: Number(e.target.value) })
+                          }
+                        />
+                      </div>
+                      <div className="field">
+                        <label htmlFor="desk-cancel-hours">{d.fieldCancelHours}</label>
+                        <input
+                          id="desk-cancel-hours"
+                          type="number"
+                          inputMode="numeric"
+                          className="input"
+                          value={salonDraft.cancellationHours}
+                          onChange={(e) =>
+                            setSalonDraft({ ...salonDraft, cancellationHours: Number(e.target.value) })
+                          }
+                        />
+                      </div>
+                    </div>
+                  </fieldset>
                   <div>
                     <button
                       type="button"
@@ -526,6 +533,19 @@ function PrepCardDetail({
   const status = statusLabel(card.status);
   const { assessment, temperament, styleSpec, vaccine, waiver } = card;
   const signedAt = new Date(waiver.signedAt).toLocaleString(locale);
+  // "Print" isolates the signed-waiver section until afterprint, or until this card goes away.
+  const printTimer = useRef<number | undefined>(undefined);
+  useEffect(
+    () => () => {
+      window.clearTimeout(printTimer.current);
+      endPrintIsolation();
+    },
+    []
+  );
+
+  // No translation was available (demo mode): every language holds the owner's own words.
+  const notesUntranslated =
+    cardLang !== card.clientLocale && styleSpec.translatedNotes[cardLang] === styleSpec.translatedNotes[card.clientLocale];
 
   const flags: { show: boolean; text: string; cls: string }[] = [
     { show: temperament.isSenior, text: d.flagSenior, cls: "flag-amber" },
@@ -670,7 +690,8 @@ function PrepCardDetail({
           {styleSpec.translatedNotes[cardLang] && (
             <figure className="stack-1">
               <figcaption className="text-sm text-muted">{d.ownerNotes}</figcaption>
-              <blockquote className="desk-quote" lang={HTML_LANG[cardLang]}>
+              {notesUntranslated && <p className="text-sm text-muted">{d.notesUntranslated}</p>}
+              <blockquote className="desk-quote" lang={HTML_LANG[notesUntranslated ? card.clientLocale : cardLang]}>
                 {styleSpec.translatedNotes[cardLang]}
               </blockquote>
             </figure>
@@ -784,10 +805,9 @@ function PrepCardDetail({
               className="btn btn-quiet btn-sm"
               onClick={() => {
                 setShowSignedWaiverDoc(true);
-                const root = document.documentElement;
-                root.classList.add("print-isolate");
-                window.addEventListener("afterprint", () => root.classList.remove("print-isolate"), { once: true });
-                setTimeout(() => window.print(), 100);
+                document.documentElement.classList.add("print-isolate");
+                window.addEventListener("afterprint", endPrintIsolation, { once: true });
+                printTimer.current = window.setTimeout(() => window.print(), 100);
               }}
             >
               <Printer size={14} aria-hidden="true" />

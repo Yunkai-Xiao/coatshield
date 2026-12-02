@@ -241,6 +241,7 @@
 @media (pointer: coarse) {
   .segmented button {
     min-height: var(--tap);
+    min-width: var(--tap);
   }
 
   .notice-links a,

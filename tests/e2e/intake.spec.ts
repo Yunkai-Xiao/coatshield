@@ -178,3 +178,25 @@ test("'Submit another pet' starts a fresh intake: no ticks, no signature, no own
   await expect(page.getByText(UI.en.intake.errSignature)).toBeVisible();
   expect(posts()).toBe(0);
 });
+
+test("choosing another sample pet drops the previous pet's vaccine record", async ({ page }) => {
+  await gotoIntake(page);
+  await page.locator("#step1-continue-btn").click();
+  await page.locator("#step2-continue-btn").click();
+  await page.locator("#sample-vaccine-btn").click();
+  await expect(page.locator("#step3-continue-btn")).toHaveText(UI.en.intake.continue);
+
+  await page.locator("#intake-step-tab-1").click();
+  await page.locator("#sample-dog-mochi").click();
+  await page.locator("#intake-step-tab-3").click();
+  await expect(page.locator("#step3-continue-btn")).toHaveText(UI.en.intake.skipVaccine);
+});
+
+test("an empty pet name stops on step 1 with its own message", async ({ page }) => {
+  await gotoIntake(page);
+  await page.locator("#pet-name").fill("");
+  await page.locator("#step1-continue-btn").click();
+  await expect(page.getByText(UI.en.intake.errPetName)).toBeVisible();
+  await expect(page.locator("#intake-step-tab-1")).toHaveAttribute("aria-current", "step");
+  await expect(page.locator("#pet-name")).toBeFocused();
+});

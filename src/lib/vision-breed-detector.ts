@@ -240,9 +240,9 @@ export async function detectBreedFromPhoto(
     primaryBreedId: matched.primaryBreedId,
     candidateBreedIds: matched.candidateBreedIds,
     estimatedWeightLbs: primaryBreed.defaultWeightLbs,
-    confidence: bestPet
-      ? Math.max(matched.confidence, bestPet.score * 0.9)
-      : matched.confidence,
+    // A breed figure only: the "there is a dog" score is not a breed match, and the mixed-breed
+    // fallback means no breed class matched, so it gets no percentage.
+    confidence: matched.primaryBreedId.startsWith("mixed_") ? null : matched.confidence,
     petCropDataUrl,
     engine: "neural-vision",
   };

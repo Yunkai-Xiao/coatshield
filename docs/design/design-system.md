@@ -157,3 +157,10 @@ Header: logo, four links (`aria-current="page"` on the active one, underline, no
 - **Do** start consent and legal checkboxes unchecked.
 - **Do** give every control a visible label (`for`/`id`), the right `type`, `inputmode` and `autocomplete`.
 - **Do** check every UI change with `npm run ui:snapshots` at 1440 / 1024 / 390px and in zh / ja / ko; `checks.md` must be empty.
+- **Don't** use `column-reverse` / `row-reverse` to reorder actions: visual order and focus order must agree. Put elements in the DOM in the order they are seen.
+- **Do** make every control at least 44 × 44px on touch screens (`var(--tap)` under `(pointer: coarse)`), including segmented buttons and inline link lists. The phone screenshot run is a touch device and flags anything smaller.
+- **Do** set text a person signs or agrees to (agreements, consent clauses, policy previews) at `--text-body` on phones, never the 14px UI size.
+- **Do** mark text shown in a language other than the page's with `lang` (translated cards, bilingual templates), so CJK line breaking, fonts and screen readers follow it.
+- **Do** print one part of a page through `.print-region` + `html.print-isolate` (removed on `afterprint` and on unmount), never by printing the whole screen: a desk page holds other customers' names.
+- **Do** freeze a form while it is being sent (`<fieldset disabled>`, no step changes) and show the receipt from what was sent, not from the live form.
+- **Do** derive anything that two screens must agree on (which clauses apply, the fee text) from one shared function, not from two similar rules.

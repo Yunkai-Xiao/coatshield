@@ -14,7 +14,7 @@ const LOCALES: Locale[] = ["en", "zh", "ja", "ko"];
  * on marketing URLs the locale comes from the path, so the server HTML is already in that language.
  */
 export function SiteFooter() {
-  const { locale, t } = useLocale();
+  const { locale, setLocale, t } = useLocale();
   const f = t.footer;
 
   return (
@@ -69,7 +69,13 @@ export function SiteFooter() {
             <ul>
               {LOCALES.map((code) => (
                 <li key={code}>
-                  <a href={localizedPath(code, "/")} hrefLang={HREFLANG[code]} lang={HTML_LANG[code]}>
+                  {/* Remembers the choice like the header's language menu, so app pages follow it. */}
+                  <a
+                    href={localizedPath(code, "/")}
+                    hrefLang={HREFLANG[code]}
+                    lang={HTML_LANG[code]}
+                    onClick={() => setLocale(code)}
+                  >
                     {LOCALE_FULL_NAMES[code]}
                   </a>
                 </li>

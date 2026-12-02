@@ -43,6 +43,7 @@ The design in a few paragraphs, and the alternative you rejected and why.
 - Components and tokens used from `docs/design/design-system.md`; anything new is added there.
 - Hierarchy: the one primary action on each affected view.
 - Copy: final wording in en (zh / ja / ko in the i18n step), checked for length in CJK.
+- States: for each form or flow touched, what happens on restart / "add another", Back, switching the item (pet, card), and while a request is pending: what is cleared, what is kept, what is frozen.
 
 ## Steps
 1. **<step title>**

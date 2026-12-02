@@ -302,7 +302,11 @@ export function WaiverGenerator() {
                 min={0}
                 className="input"
                 value={dematFee}
-                onChange={(e) => setDematFee(Number(e.target.value))}
+                // A fee is never negative or NaN in the copied or printed policy.
+                onChange={(e) => {
+                  const fee = Number(e.target.value);
+                  setDematFee(Number.isFinite(fee) ? Math.max(0, fee) : 0);
+                }}
               />
             </div>
           </div>

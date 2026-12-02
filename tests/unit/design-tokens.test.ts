@@ -67,6 +67,19 @@ describe("stylesheets", () => {
     expect(bad).toEqual([]);
   });
 
+  // A component has one home: the same class styled at top level in two files is how the intake and
+  // the desk ended up squashing each other's signature image (review round 1, R17).
+  test("no class has a top-level rule in two stylesheets", () => {
+    const homes = new Map<string, Set<string>>();
+    for (const f of files) {
+      for (const m of read(f).matchAll(/^(\.[\w-]+)\s*\{/gm)) {
+        homes.set(m[1], (homes.get(m[1]) ?? new Set()).add(f));
+      }
+    }
+    const shared = [...homes].filter(([, where]) => where.size > 1).map(([cls, where]) => `${cls}: ${[...where].join(", ")}`);
+    expect(shared).toEqual([]);
+  });
+
   test("every var(--name) used is defined", () => {
     const all = files.map(read).join("\n");
     const defined = new Set([...all.matchAll(/(--[\w-]+)\s*:/g)].map((m) => m[1]));

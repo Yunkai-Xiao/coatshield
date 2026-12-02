@@ -317,6 +317,14 @@
   max-height: none;
 }
 
+/* The text the owner signs is body copy: full body size on a phone (checklist: >=15px). */
+@media (max-width: 640px) {
+  .agreement-box,
+  .intake-shell .check-row {
+    font-size: var(--text-body);
+  }
+}
+
 .agreement-box.on-surface {
   background: var(--bg-surface);
 }

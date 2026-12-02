@@ -267,6 +267,7 @@ export interface UIStrings {
     showLess: string;
     ownerNamePlaceholder: string;
     errContact: string;
+    errPetName: string;
     errClauses: string;
     errSignature: string;
     /** Signature pad. */
@@ -343,6 +344,7 @@ export interface UIStrings {
     whiskersKeep: string;
     whiskersTidy: string;
     ownerNotes: string;
+    notesUntranslated: string;
     flagSenior: string;
     flagAnxious: string;
     flagDryer: string;
@@ -657,6 +659,7 @@ export const UI: Record<Locale, UIStrings> = {
       showLess: "Show less",
       ownerNamePlaceholder: "e.g. Alex Chen",
       errContact: "Please enter your name and mobile number.",
+      errPetName: "Please enter your pet's name.",
       errClauses: "Please tick each agreement box above before signing.",
       errSignature: "Please sign in the box above, by drawing or by typing your name.",
       sigMethod: "Signature method",
@@ -728,6 +731,7 @@ export const UI: Record<Locale, UIStrings> = {
       whiskersKeep: "Keep natural",
       whiskersTidy: "Standard tidy",
       ownerNotes: "Owner's notes",
+      notesUntranslated: "As written: no translation in the demo",
       flagSenior: "Senior comfort",
       flagAnxious: "Anxious, 1-on-1",
       flagDryer: "Dryer sensitive",
@@ -1028,6 +1032,7 @@ export const UI: Record<Locale, UIStrings> = {
       showLess: "收起",
       ownerNamePlaceholder: "例如：陈小明",
       errContact: "请填写家长姓名和手机号码。",
+      errPetName: "请填写宠物的名字。",
       errClauses: "请先勾选上方每一项协议条款。",
       errSignature: "请在上方签名框中手写签名，或输入姓名生成签名。",
       sigMethod: "签名方式",
@@ -1099,6 +1104,7 @@ export const UI: Record<Locale, UIStrings> = {
       whiskersKeep: "保留自然胡须",
       whiskersTidy: "常规修整",
       ownerNotes: "宠主备注",
+      notesUntranslated: "原文显示：演示版不提供翻译",
       flagSenior: "老年犬照护",
       flagAnxious: "易紧张，需一对一",
       flagDryer: "怕吹风机",
@@ -1398,6 +1404,7 @@ export const UI: Record<Locale, UIStrings> = {
       showLess: "折りたたむ",
       ownerNamePlaceholder: "例：山田 花子",
       errContact: "お名前と携帯番号を入力してください。",
+      errPetName: "ペットのお名前を入力してください。",
       errClauses: "上の同意項目すべてにチェックを入れてください。",
       errSignature: "上の枠に手書きするか、お名前を入力して署名してください。",
       sigMethod: "署名方法",
@@ -1469,6 +1476,7 @@ export const UI: Record<Locale, UIStrings> = {
       whiskersKeep: "自然に残す",
       whiskersTidy: "標準カット",
       ownerNotes: "飼い主のメモ",
+      notesUntranslated: "原文のまま表示（デモでは翻訳しません）",
       flagSenior: "シニアへの配慮",
       flagAnxious: "不安が強い・1対1",
       flagDryer: "ドライヤーが苦手",
@@ -1769,6 +1777,7 @@ export const UI: Record<Locale, UIStrings> = {
       showLess: "접기",
       ownerNamePlaceholder: "예: 김민지",
       errContact: "성함과 휴대폰 번호를 입력해 주세요.",
+      errPetName: "반려동물 이름을 입력해 주세요.",
       errClauses: "위의 동의 항목에 모두 체크해 주세요.",
       errSignature: "위 칸에 직접 서명하거나 이름을 입력해 서명해 주세요.",
       sigMethod: "서명 방법",
@@ -1840,6 +1849,7 @@ export const UI: Record<Locale, UIStrings> = {
       whiskersKeep: "자연스럽게 유지",
       whiskersTidy: "기본 정리",
       ownerNotes: "보호자 메모",
+      notesUntranslated: "원문 그대로 표시(데모에서는 번역하지 않음)",
       flagSenior: "노령견 배려",
       flagAnxious: "불안, 1:1 필요",
       flagDryer: "드라이어 민감",

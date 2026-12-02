@@ -38,6 +38,10 @@ The design rules are in `docs/design/design-system.md` (tokens, type scale, comp
 **i18n**
 22. Check the zh / ja screenshots as carefully as the English ones: CJK text fits, line-height is comfortable, headings use a matching CJK face (the Latin display serif has no CJK glyphs, so set `:lang(zh|ja|ko)` stacks), Korean short text uses `word-break: keep-all`, nothing is truncated.
 
+**State (screenshots cannot show this: read the handlers)**
+23. Walk every form through its transitions: start again / "add another", Back, switching the item it is about (another pet, another card), and the time a request or check is pending. Nothing from the previous item (consent ticks, signature, uploaded records, owner details) survives where it should not; a late async result never overwrites what the person typed; nothing can be edited while it is being sent; a receipt or printout shows what was sent, and only that customer's data.
+24. Anything two screens must agree on (which clauses apply, fees, names) comes from one shared function, and the API enforces the same rule.
+
 In the report, put UI findings under the same `## Findings` heading as the rest, with `Location:` set to the source file and line **and** the screenshot file, e.g. `src/components/Navbar.tsx:84 (home-mobile-01.png)`. Severity for UI: **P1** broken layout, unusable or missing on a viewport, text unreadable, developer text shown to customers; **P2** inconsistent with the design system in a way a customer notices; **P3** polish.
 
 Sources these rules draw on: Anthropic's `frontend-design` skill, Vercel's Web Interface Guidelines, the Impeccable audit skill, NN/g on navigation menus, W3C clreq / klreq. See `docs/design/lessons.md` for why this checklist exists.

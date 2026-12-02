@@ -131,6 +131,10 @@ if ($uiOn) {
     try {
         if (-not $url) {
             $url = "http://localhost:$UiPort"
+            # A server already on the port (another worktree, say) would be screenshotted instead of this one.
+            $probe = New-Object System.Net.Sockets.TcpClient
+            try { $probe.Connect("127.0.0.1", $UiPort); $busy = $true } catch { $busy = $false } finally { $probe.Dispose() }
+            if ($busy) { throw "Port $UiPort is already in use. Stop that server, pick another -UiPort, or pass -BaseUrl to review a server you started from this worktree." }
             Write-Host "UI review: starting next dev on port $UiPort ..."
             $server = Start-Process -FilePath "npx" -ArgumentList @("next", "dev", "-p", "$UiPort") -PassThru -WindowStyle Hidden `
                 -RedirectStandardOutput (Join-Path $dir "ui-server.log") -RedirectStandardError (Join-Path $dir "ui-server.err.log")
@@ -139,7 +143,7 @@ if ($uiOn) {
                 Start-Sleep -Seconds 2
                 try { $ok = (Invoke-WebRequest "$url/api/v1/health" -UseBasicParsing -TimeoutSec 5).StatusCode -eq 200 } catch { $ok = $false }
             } until ($ok -or (Get-Date) -gt $deadline -or $server.HasExited)
-            if (-not $ok) { throw "next dev did not come up on $url (see ui-server*.log in $(Get-RelPath $dir))." }
+            if (-not $ok -or $server.HasExited) { throw "next dev did not come up on $url (see ui-server*.log in $(Get-RelPath $dir))." }
         }
         Write-Host "UI review: capturing screenshots from $url ..."
         Remove-Item -LiteralPath $uiDir -Recurse -Force -ErrorAction SilentlyContinue

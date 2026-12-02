@@ -100,6 +100,19 @@ function layoutChecks(isMobile) {
     if (lines > 1) problems.push(`label wraps onto ${lines} lines: ${describe(el)}`);
   }
 
+  // Touch targets: controls are at least 44 x 44px on a phone (checklist rule 20).
+  if (isMobile) {
+    if (!matchMedia("(pointer: coarse)").matches) problems.push("phone run is not a touch device: (pointer: coarse) does not match");
+    const controls = "button, .btn, summary, [role=tab], select, input:not([type=checkbox]):not([type=radio]):not([type=file])";
+    const small = new Set();
+    for (const el of document.querySelectorAll(controls)) {
+      const r = el.getBoundingClientRect();
+      if (!visible(el) || r.width <= 1 || r.height <= 1) continue; // screen-reader-only inputs
+      if (r.height < 43.5 || r.width < 43.5) small.add(`${describe(el)} (${Math.round(r.width)}x${Math.round(r.height)})`);
+    }
+    for (const d of [...small].slice(0, 8)) problems.push(`touch target under 44px: ${d}`);
+  }
+
   // iOS zooms into inputs with text smaller than 16px.
   if (isMobile) {
     for (const el of document.querySelectorAll("input:not([type=checkbox]):not([type=radio]):not([type=file]), select, textarea")) {
@@ -128,7 +141,9 @@ let failures = 0;
 const browser = await chromium.launch();
 try {
   for (const [vpName, viewport] of VIEWPORTS) {
-    const context = await browser.newContext({ viewport, deviceScaleFactor: 1 });
+    // The phone run is a touch device, so `(pointer: coarse)` styles (44px targets) apply as on a phone.
+    const touch = vpName === "mobile" ? { hasTouch: true, isMobile: true } : {};
+    const context = await browser.newContext({ viewport, deviceScaleFactor: 1, ...touch });
     const page = await context.newPage();
     for (const [name, route, clicks = [], only] of PAGES) {
       if (only && !only.includes(vpName)) continue;

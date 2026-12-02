@@ -193,6 +193,8 @@ function IntakeContent({ fresh, onRestart }: { fresh: boolean; onRestart: () => 
   const [waiverExpanded, setWaiverExpanded] = useState(false);
   const [signatureDataUrl, setSignatureDataUrl] = useState("");
   const [signedTimestamp, setSignedTimestamp] = useState("");
+  // The receipt shows what was sent (signer and signature as of the click), not the live form.
+  const [receipt, setReceipt] = useState<{ name: string; signature: string } | null>(null);
   const [showReceiptWaiver, setShowReceiptWaiver] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submittedId, setSubmittedId] = useState<string | null>(null);
@@ -219,6 +221,7 @@ function IntakeContent({ fresh, onRestart }: { fresh: boolean; onRestart: () => 
   // Leaving step 4 unmounts the signature pad, so the signature goes with it: a pad that looks empty
   // never submits an earlier signature (e.g. after the owner went back and changed the pet).
   const goToStep = (next: 1 | 2 | 3 | 4) => {
+    if (submitting) return; // the form is frozen while it is being sent
     setErrorMsg(null);
     if (step === 4 && next !== 4) {
       setSignatureDataUrl("");
@@ -301,8 +304,16 @@ function IntakeContent({ fresh, onRestart }: { fresh: boolean; onRestart: () => 
     invalidateAssessment();
   };
 
+  // Records that belong to one pet: a different pet starts without them.
+  const clearPetRecords = () => {
+    vaccineSelection.current += 1; // a verification still running cannot fill the new pet's form
+    setVerifyingVaccine(false);
+    setVaccine(NO_VACCINE_RECORD);
+  };
+
   const loadSampleDog = (sample: (typeof SAMPLE_DOGS)[number]) => {
     photoSelection.current += 1; // cancels any upload still being processed
+    clearPetRecords();
     setDetectingBreed(false);
     setErrorMsg(null);
     setActiveSample(sample.key);
@@ -340,6 +351,7 @@ function IntakeContent({ fresh, onRestart }: { fresh: boolean; onRestart: () => 
     setBreedConfidence(null);
     invalidateAssessment();
     editedDuringCheck.current = { breed: false, weight: false };
+    clearPetRecords();
     setDetectingBreed(true);
 
     try {
@@ -363,9 +375,13 @@ function IntakeContent({ fresh, onRestart }: { fresh: boolean; onRestart: () => 
       if (!isCurrent()) return;
       if (detection.petFound) {
         // A breed or weight the owner entered meanwhile wins; the result stays a suggestion.
-        if (!editedDuringCheck.current.breed) setBreedId(detection.primaryBreedId);
+        const setsBreed = !editedDuringCheck.current.breed;
+        const setsWeight = !editedDuringCheck.current.weight;
+        if (setsBreed) setBreedId(detection.primaryBreedId);
         setAiPrimaryBreedId(detection.primaryBreedId);
-        if (!editedDuringCheck.current.weight) setWeightLbs(detection.estimatedWeightLbs);
+        if (setsWeight) setWeightLbs(detection.estimatedWeightLbs);
+        // An estimate made while the check ran was for the old breed or weight.
+        if (setsBreed || setsWeight) invalidateAssessment();
         setAiCandidateIds(detection.candidateBreedIds);
         setPetCropUrl(detection.petCropDataUrl || null);
         setBreedConfidence(detection.confidence === null ? null : Math.round(detection.confidence * 100));
@@ -477,6 +493,12 @@ function IntakeContent({ fresh, onRestart }: { fresh: boolean; onRestart: () => 
     setErrorMsg(null);
     // Never submit a waiver whose terms did not come from the salon.
     if (!salonReady) return;
+    // The stepper can skip step 1's check: send the owner back to the empty field.
+    if (!petName.trim()) {
+      goToStep(1);
+      setErrorMsg(s.errPetName);
+      return;
+    }
     if (!ownerName.trim() || !ownerPhone.trim()) {
       setErrorMsg(s.errContact);
       return;
@@ -493,7 +515,7 @@ function IntakeContent({ fresh, onRestart }: { fresh: boolean; onRestart: () => 
     setSubmitting(true);
     try {
       // The server recomputes the coat assessment and assigns the salon; neither is sent.
-      const nowDisplay = new Date().toLocaleString(locale);
+      const sent = { name: ownerName, signature: signatureDataUrl };
       const res = await fetch(apiPaths.intakes, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -540,7 +562,9 @@ function IntakeContent({ fresh, onRestart }: { fresh: boolean; onRestart: () => 
       if (!res.ok || !data.intake?.id) {
         setErrorMsg(t.demo.requestError);
       } else {
-        setSignedTimestamp(nowDisplay);
+        // The server's time is the one stored as waiver.signedAt.
+        setSignedTimestamp(new Date(data.intake.createdAt).toLocaleString(locale));
+        setReceipt(sent);
         setSubmittedId(data.intake.id);
       }
     } catch {
@@ -569,12 +593,10 @@ function IntakeContent({ fresh, onRestart }: { fresh: boolean; onRestart: () => 
                 <h2 className="card-title">{s.receiptTitle}</h2>
                 <p className="text-ui">{fmt(s.petAndBreed, { pet: petName, breed: breedLabel })}</p>
                 <p className="text-sm text-secondary">
-                  {fmt(s.receiptSignedBy, { name: ownerName, date: signedTimestamp })}
+                  {fmt(s.receiptSignedBy, { name: receipt?.name ?? ownerName, date: signedTimestamp })}
                 </p>
               </div>
-              {signatureDataUrl && (
-                <img src={signatureDataUrl} alt={s.altSignature} className="signature-img" />
-              )}
+              {receipt?.signature && <img src={receipt.signature} alt={s.altSignature} className="signature-img" />}
               <div className="cluster no-print">
                 <button
                   type="button"
@@ -706,6 +728,7 @@ function IntakeContent({ fresh, onRestart }: { fresh: boolean; onRestart: () => 
               <li key={num}>
                 <button
                   type="button"
+                  disabled={submitting}
                   onClick={() => goToStep(num)}
                   className={`step-tab${done ? " done" : ""}`}
                   aria-current={step === num ? "step" : undefined}
@@ -952,6 +975,11 @@ function IntakeContent({ fresh, onRestart }: { fresh: boolean; onRestart: () => 
                   id="step1-continue-btn"
                   disabled={!salonReady}
                   onClick={async () => {
+                    if (!petName.trim()) {
+                      setErrorMsg(s.errPetName);
+                      document.getElementById("pet-name")?.focus();
+                      return;
+                    }
                     // Stay on step 1 (with the error visible) if the coat check is rejected.
                     if (!assessment && !(await runCoatAnalysis())) return;
                     goToStep(2);
@@ -1365,6 +1393,7 @@ function IntakeContent({ fresh, onRestart }: { fresh: boolean; onRestart: () => 
                 <button
                   type="button"
                   className="btn btn-secondary"
+                  disabled={submitting}
                   onClick={() => goToStep(3)}
                 >
                   <ArrowLeft size={16} aria-hidden="true" />
