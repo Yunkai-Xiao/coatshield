@@ -1,13 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import type { AuthCookies } from "@/server/auth/session";
-import { sessionIdOf } from "@/server/auth/token";
+import { sessionIdOf, testUserId } from "@/server/auth/token";
 import { IdentityError, type EmailProof, type IdentityErrorKind, type IdentityProvider } from "@/server/auth/types";
 import { HttpError } from "@/server/errors";
 import { setLogSink, type LogEntry } from "@/server/log";
 import { createMemoryAccounts } from "@/server/repos/memory";
 import type { AccountRepo } from "@/server/repos/types";
-import { createAuthService } from "@/server/services/auth";
+import { createAuthService, parseTestLogin, type TestLogin } from "@/server/services/auth";
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -68,10 +68,13 @@ let logs: LogEntry[];
 const mail = (n: number) => ({ email: idp.sent[n].email, code: idp.sent[n].code });
 const WRONG = { email: "z@example.test", code: "999999" };
 
-function service(overrides: { accounts?: AccountRepo | null; identity?: IdentityProvider | null } = {}) {
+function service(
+  overrides: { accounts?: AccountRepo | null; identity?: IdentityProvider | null; testLogin?: TestLogin | null } = {},
+) {
   return createAuthService({
     accounts: overrides.accounts === undefined ? accounts : overrides.accounts,
     identity: overrides.identity === undefined ? idp.provider : overrides.identity,
+    testLogin: overrides.testLogin === undefined ? null : overrides.testLogin,
     now: () => clock,
   });
 }
@@ -274,5 +277,179 @@ describe("auth service", () => {
     await auth.signOut(cookies);
     expect(jar.has("cs_session")).toBe(false);
     expect(idp.sent).toHaveLength(0);
+  });
+});
+
+describe("test login", () => {
+  // Values are made up per test: the repository never holds a real address or password.
+  let pair: TestLogin;
+  const tl = (overrides: { identity?: IdentityProvider | null; testLogin?: TestLogin | null } = {}) =>
+    service({ identity: null, testLogin: pair, ...overrides });
+
+  beforeEach(() => {
+    pair = { email: `tl-${randomUUID().slice(0, 8)}@example.test`, password: randomUUID() };
+  });
+
+  afterEach(() => {
+    expect(JSON.stringify(logs)).not.toContain(pair.password);
+  });
+
+  test("status lists the methods that are on", () => {
+    expect(service().status()).toEqual({ enabled: true, methods: ["email"] });
+    expect(tl().status()).toEqual({ enabled: true, methods: ["password"] });
+    expect(tl({ identity: idp.provider }).status()).toEqual({ enabled: true, methods: ["email", "password"] });
+    expect(service({ accounts: null, testLogin: pair }).status()).toEqual({ enabled: false, methods: [] });
+  });
+
+  test("the right pair signs in without the identity provider", async () => {
+    const auth = tl();
+    const { cookies, jar } = fakeCookies();
+    expect(await auth.passwordSignIn(cookies, pair)).toEqual({ next: "/dashboard" });
+    const token = jar.get("cs_session")!;
+    expect(token.expires!.getTime() - clock.getTime()).toBe(30 * DAY);
+    expect(await auth.currentUser(cookies)).toEqual({ id: testUserId(pair.email), email: pair.email });
+    expect(await accounts.findSessionUser(token.value, clock)).toBeNull();
+    expect(idp.sent).toHaveLength(0);
+    expect(logs.at(-1)).toMatchObject({ event: "auth.sign_in", code: "test_login" });
+  });
+
+  test("a wrong password and a wrong address get the same 401, and no session", async () => {
+    const auth = tl();
+    const { cookies, jar } = fakeCookies();
+    const messages: string[] = [];
+    for (const input of [
+      { email: pair.email, password: pair.password + "x" },
+      { email: "other@example.test", password: pair.password },
+      { email: "other@example.test", password: "wrong" },
+    ]) {
+      const err = await auth.passwordSignIn(cookies, input).catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(HttpError);
+      expect([(err as HttpError).status, (err as HttpError).code]).toEqual([401, "invalid_credentials"]);
+      messages.push((err as HttpError).message);
+    }
+    expect(new Set(messages).size).toBe(1);
+    expect(jar.has("cs_session")).toBe(false);
+    expect(logs.filter((l) => l.event === "auth.test_login_failed")).toHaveLength(3);
+  });
+
+  test("parseTestLogin: 8 to 128 characters, both values, a real address", async () => {
+    const email = pair.email;
+    expect(parseTestLogin(undefined, undefined)).toBeNull();
+    expect(parseTestLogin(email, undefined)).toBe("invalid");
+    expect(parseTestLogin(undefined, "x".repeat(8))).toBe("invalid");
+    expect(parseTestLogin(email, "x".repeat(7))).toBe("invalid");
+    expect(parseTestLogin(email, "x".repeat(129))).toBe("invalid");
+    expect(parseTestLogin("not-an-email", "x".repeat(8))).toBe("invalid");
+    expect(parseTestLogin(email, "x".repeat(8) + "\n")).toBe("invalid");
+    // Characters are code points: 4 cats are 4 (too short), 128 cats are 128 (allowed).
+    expect(parseTestLogin(email, "\u{1F408}".repeat(4))).toBe("invalid");
+    expect(parseTestLogin(email, "\u{1F408}".repeat(128))).toEqual({ email, password: "\u{1F408}".repeat(128) });
+    expect(parseTestLogin(email, "\u{1F408}".repeat(129))).toBe("invalid");
+    expect(parseTestLogin(email, "x".repeat(4) + "\r" + "x".repeat(4))).toBe("invalid");
+    expect(parseTestLogin(email.toUpperCase(), " ".repeat(8))).toEqual({ email, password: " ".repeat(8) });
+    const eight = parseTestLogin(email, "x".repeat(8));
+    expect(eight).toEqual({ email, password: "x".repeat(8) });
+    pair = eight as TestLogin;
+    const { cookies } = fakeCookies();
+    await tl().passwordSignIn(cookies, pair);
+    expect((await tl().currentUser(cookies))?.email).toBe(email);
+  });
+
+  test("five attempts per submitted address per window, successes included", async () => {
+    const auth = tl();
+    for (let i = 0; i < 5; i++) await auth.passwordSignIn(fakeCookies(`198.51.100.${i}`).cookies, pair);
+    expect(await codeOf(auth.passwordSignIn(fakeCookies("198.51.100.9").cookies, pair))).toBe("429 rate_limited");
+
+    const other = { email: "other@example.test", password: "wrong" };
+    for (let i = 0; i < 5; i++) {
+      expect(await codeOf(auth.passwordSignIn(fakeCookies(`192.0.2.${i}`).cookies, other))).toBe("401 invalid_credentials");
+    }
+    expect(await codeOf(auth.passwordSignIn(fakeCookies("192.0.2.9").cookies, other))).toBe("429 rate_limited");
+
+    clock = new Date(clock.getTime() + 16 * 60_000);
+    expect(await codeOf(auth.passwordSignIn(fakeCookies("198.51.100.9").cookies, pair))).toBe("ok");
+  });
+
+  test("twenty attempts per client IP per window", async () => {
+    const auth = tl();
+    const { cookies } = fakeCookies("203.0.113.50");
+    for (let i = 0; i < 20; i++) {
+      expect(await codeOf(auth.passwordSignIn(cookies, { email: `n${i}@example.test`, password: "wrong" }))).toBe(
+        "401 invalid_credentials",
+      );
+    }
+    expect(await codeOf(auth.passwordSignIn(cookies, pair))).toBe("429 rate_limited");
+  });
+
+  test("next: a safe path is kept, anything else is /dashboard, and an old email destination is dropped", async () => {
+    const auth = tl();
+    const a = fakeCookies("198.51.100.1");
+    expect(await auth.passwordSignIn(a.cookies, { ...pair, next: "/dashboard?selected=cs-1" })).toEqual({
+      next: "/dashboard?selected=cs-1",
+    });
+    const b = fakeCookies("198.51.100.2");
+    expect(await auth.passwordSignIn(b.cookies, { ...pair, next: "https://evil.test" })).toEqual({ next: "/dashboard" });
+    const c = fakeCookies("198.51.100.3");
+    c.jar.set("cs_login_next", { value: "/dashboard?selected=old" });
+    await auth.passwordSignIn(c.cookies, pair);
+    expect(c.jar.has("cs_login_next")).toBe(false);
+  });
+
+  test("signing in twice in one browser replaces the session; one user id throughout", async () => {
+    const auth = tl();
+    const { cookies, jar } = fakeCookies();
+    await auth.passwordSignIn(cookies, pair);
+    const first = jar.get("cs_session")!.value;
+    await auth.passwordSignIn(cookies, pair);
+    expect(await accounts.findSessionUser(sessionIdOf(first)!, clock)).toBeNull();
+    const other = fakeCookies("198.51.100.77");
+    await auth.passwordSignIn(other.cookies, pair);
+    expect((await auth.currentUser(cookies))?.id).toBe(testUserId(pair.email));
+    expect((await auth.currentUser(other.cookies))?.id).toBe(testUserId(pair.email));
+  });
+
+  test("each method answers auth_unavailable when it is off", async () => {
+    const { cookies } = fakeCookies();
+    expect(await codeOf(service({ testLogin: null }).passwordSignIn(cookies, pair))).toBe("503 auth_unavailable");
+    expect(await codeOf(service({ accounts: null, testLogin: pair }).passwordSignIn(cookies, pair))).toBe(
+      "503 auth_unavailable",
+    );
+    expect(await codeOf(tl().requestEmail(cookies, { email: "a@example.test" }))).toBe("503 auth_unavailable");
+    expect(await codeOf(tl().confirm(cookies, WRONG))).toBe("503 auth_unavailable");
+  });
+
+  test("turning the test login off, or moving it to another address, ends its sessions at once", async () => {
+    const { cookies, jar } = fakeCookies();
+    await tl().passwordSignIn(cookies, pair);
+
+    // An email-code user in the same database is never affected.
+    const emailUser = fakeCookies("198.51.100.5");
+    await service().requestEmail(emailUser.cookies, { email: "a@example.test" });
+    await service().confirm(emailUser.cookies, mail(0));
+
+    const moved = { email: "moved@example.test", password: pair.password };
+    for (const auth of [
+      service({ testLogin: null }),
+      tl({ testLogin: moved }),
+      service({ identity: null, testLogin: null }),
+    ]) {
+      expect(await auth.currentUser(cookies)).toBeNull();
+    }
+    for (const auth of [service({ testLogin: null }), tl({ identity: idp.provider, testLogin: moved })]) {
+      expect((await auth.currentUser(emailUser.cookies))?.email).toBe("a@example.test");
+    }
+    // The read deleted nothing: with the original setting the session is back.
+    expect(jar.has("cs_session")).toBe(true);
+    expect((await tl().currentUser(cookies))?.email).toBe(pair.email);
+  });
+
+  test("sign-out deletes a test-login session", async () => {
+    const auth = tl();
+    const { cookies, jar } = fakeCookies();
+    await auth.passwordSignIn(cookies, pair);
+    const sessionId = sessionIdOf(jar.get("cs_session")!.value)!;
+    await auth.signOut(cookies);
+    expect(jar.has("cs_session")).toBe(false);
+    expect(await accounts.findSessionUser(sessionId, clock)).toBeNull();
   });
 });

@@ -6,6 +6,7 @@ import {
   imageDataUrl,
   IntakeIdSchema,
   IsoDateSchema,
+  PasswordSignInRequestSchema,
   PatchIntakeRequestSchema,
   SalonPolicyUpdateSchema,
   SignInEmailRequestSchema,
@@ -152,5 +153,21 @@ describe("auth schemas", () => {
     [{ code: "123456" }],
   ])("confirm refuses %j", (body) => {
     expect(ConfirmRequestSchema.safeParse(body).success).toBe(false);
+  });
+
+  test("password sign-in takes an email and a password; the email is trimmed and lower-cased", () => {
+    const parsed = PasswordSignInRequestSchema.safeParse({ email: "  TL@Example.Test ", password: " pw " });
+    expect(parsed.success && parsed.data).toEqual({ email: "tl@example.test", password: " pw " });
+    expect(PasswordSignInRequestSchema.safeParse({ email: "a@example.test", password: "x", next: "/dashboard" }).success).toBe(true);
+  });
+
+  test.each([
+    [{ email: "a@example.test" }],
+    [{ email: "a@example.test", password: "" }],
+    [{ email: "a@example.test", password: "x".repeat(257) }],
+    [{ email: "not-an-email", password: "x" }],
+    [{ email: "a@example.test", password: "x", extra: 1 }],
+  ])("password sign-in refuses %j", (body) => {
+    expect(PasswordSignInRequestSchema.safeParse(body).success).toBe(false);
   });
 });

@@ -28,6 +28,9 @@ for (const name of [
   // Sign-in stays off unless a test turns it on with vi.stubEnv.
   "SUPABASE_URL",
   "SUPABASE_PUBLISHABLE_KEY",
+  // The test login too.
+  "AUTH_TEST_LOGIN_EMAIL",
+  "AUTH_TEST_LOGIN_PASSWORD",
 ]) {
   delete process.env[name];
 }
