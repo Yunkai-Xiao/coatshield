@@ -9,4 +9,8 @@ export const apiPaths = {
   verifyVaccine: `${API_BASE}/verify-vaccine`,
   detectBreed: `${API_BASE}/detect-breed`,
   health: `${API_BASE}/health`,
+  me: `${API_BASE}/me`,
+  authEmail: `${API_BASE}/auth/email`,
+  authConfirm: `${API_BASE}/auth/confirm`,
+  authLogout: `${API_BASE}/auth/logout`,
 } as const;

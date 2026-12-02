@@ -24,6 +24,12 @@ describe("sanitizeAnalyticsUrl", () => {
     ["https://x.test/%69ntake/kumo-atelier", null],
     ["https://x.test/%E0%A4%A", null],
     ["https://x.test/caf%C3%A9", "https://x.test/caf%C3%A9"],
+    ["https://x.test/demo", null],
+    ["https://x.test/demo?selected=cs-101", null],
+    ["https://x.test/auth/confirm", null],
+    ["https://x.test/login?next=%2Fdashboard", "https://x.test/login"],
+    ["https://x.test/demos", "https://x.test/demos"],
+    ["https://x.test/authors", "https://x.test/authors"],
   ])("%s → %s", (input, expected) => {
     expect(sanitizeAnalyticsUrl(input)).toBe(expected);
   });

@@ -25,6 +25,9 @@ for (const name of [
   // No test talks to a database through the app's own variables: tests/db uses TEST_DATABASE_URL.
   "DATABASE_URL",
   "DATABASE_MIGRATION_URL",
+  // Sign-in stays off unless a test turns it on with vi.stubEnv.
+  "SUPABASE_URL",
+  "SUPABASE_PUBLISHABLE_KEY",
 ]) {
   delete process.env[name];
 }

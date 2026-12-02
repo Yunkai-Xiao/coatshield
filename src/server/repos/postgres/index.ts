@@ -3,12 +3,15 @@ import "server-only";
 // src/server/container.ts when DATABASE_URL is set.
 import { DEMO_SALON_ID } from "@/server/demo/seed-data";
 import { errorFields, logEvent } from "@/server/log";
-import type { Repos } from "../types";
+import type { AccountRepo, Repos } from "../types";
+import { createPostgresAccounts } from "./accounts";
 import { getSql } from "./client";
 import { guard } from "./errors";
 import { createPostgresRepos } from "./repos";
 
 export const postgresRepos = (): Repos => createPostgresRepos({ sql: getSql(), salonId: DEMO_SALON_ID });
+
+export const postgresAccounts = (): AccountRepo => createPostgresAccounts({ sql: getSql() });
 
 /**
  * True when the database answers and the demo salon is seeded. Never throws. Retried once on a

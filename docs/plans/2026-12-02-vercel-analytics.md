@@ -221,3 +221,16 @@ After the fixes, the implementer re-ran: `npm run check` exit 0 (36 files / 405 
 | 4 | codex | P2 | Step 8's preview check assumes fixed `/_vercel/` collection paths | Fix | Step 8 now says to find each product's actual endpoints from a public-page visit first, and to check against those. |
 
 No third round (dev-loop rule). The fixes for 2 and 3 are confined to `src/lib/analytics.ts` and its unit tests. The implementer re-ran the full check after them (see the commit).
+
+### Step 8, live part (implementer, 2026-12-02, production `20444f4`)
+
+Checked on production rather than a preview, because the owner merged straight to `main`. Headless Chromium with a regular Chrome user agent and `navigator.webdriver` false; with the defaults, the SDKs send nothing. `sendBeacon`/`fetch` payloads were logged from inside the page.
+- **Endpoints are deployment-specific**: scripts at `/657f88c12e8c1c9c/script.js` (Web Analytics) and `/89bcf1e2c9699ba0/script.js` (Speed Insights); beacons at `/<base>/view` and `/<base>/vitals`. The Next components pick these up from Vercel, so nothing in the code changes.
+- `/?utm_source=test#x`: the pageview `o` is `https://coatshield.vercel.app/` and `r` is `""`; the vitals `href` is the same clean URL with route `/`.
+- `/dashboard?selected=cs-101`, then a full navigation to `/zh`: the desk sends no beacon. `/zh` sends a pageview (`dp: /[lang]`) and vitals for `/zh` only. `document.referrer` on `/zh` is the origin only.
+- `/intake/kumo-atelier?step=2`: no beacon.
+- `/dashboard?selected=cs-101`, then a client-side link to `/`: only the `/` pageview.
+- Every script and beacon request carries `Referer: https://coatshield.vercel.app/` (origin only), including from the desk.
+- `/api/v1/health` returns `store: postgres`, region `pdx1`. Every page sends `Referrer-Policy: strict-origin`.
+
+Result: no private path, query string or intake id reached either product in these scenarios.

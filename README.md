@@ -12,7 +12,9 @@ A full-stack 4-language (`EN` · `中文` · `日本語` · `한국어`) Next.js
 | :--- | :--- | :--- |
 | **[`/`](https://coatshield.vercel.app)** | Salon Owners | Product overview, 3-step workflow, and live Vancouver boutique scenarios (*Boba*, *Mochi*, *Yuzu*). |
 | **[`/intake/kumo-atelier`](https://coatshield.vercel.app/intake/kumo-atelier)** | **Pet Parents (White-Labeled)** | Clean salon-branded 60-second check-in: **Photo-First AI Breed Auto-Detection** + 7 quick-tap popular breed pills + 20-breed localized dropdown, **warm zero-shame coat-care guidance** (*"Extra-TLC Fluffy Coat"*), 4-language cut & comfort notes, vaccine receipt OCR, and touch/mouse e-signature waiver. |
-| **[`/dashboard`](https://coatshield.vercel.app/dashboard)** | **Groomers & Staff (Private)** | Blunt operational triage (`HIGH MATTING RISK`, `+45m demat`, humane shave-down advisories, quiet 1-on-1 flags), **1-click 4-Language Stylist Translator**, salon policy settings, and scannable counter QR code. |
+| **[`/demo`](https://coatshield.vercel.app/demo)** | **Groomers & Staff (public sandbox)** | The Groomer Desk with sample cards, one sandbox per browser: blunt operational triage (`HIGH MATTING RISK`, `+45m demat`, humane shave-down advisories, quiet 1-on-1 flags), **1-click 4-Language Stylist Translator**, salon policy settings, and scannable counter QR code. |
+| **[`/dashboard`](https://coatshield.vercel.app/dashboard)** | **Signed-in salon staff** | The signed-in desk. Without a session cookie it redirects to `/login`. Until salon setup ships (Phase 4b), a signed-in account sees "Your salon isn't set up yet" and a link to the demo. |
+| **[`/login`](https://coatshield.vercel.app/login)**, `/auth/confirm` | Salon owners & staff | Passwordless sign-in: an email with a link and a 6-digit code. See [Accounts](#accounts). |
 | **[`/waiver-generator`](https://coatshield.vercel.app/waiver-generator)** | Public / Lead Magnet | Free 4-Language Grooming Matting, Senior & 48h Cancellation Policy Generator with 1-click copy and Print/PDF export. |
 | **[`/templates`](https://coatshield.vercel.app/templates)**, **`/templates/[slug]`** | Public / SEO & AEO | Free waiver & policy template pages (matting, cancellation, senior, double coat, full agreement, bilingual), answer-first with FAQ and JSON-LD. |
 | **`/zh`, `/ja`, `/ko`** + the pages above | Public / SEO | Locale-prefixed, server-rendered versions of the marketing pages with hreflang alternates (English stays unprefixed). |
@@ -55,7 +57,7 @@ Plan: [`docs/plans/2026-12-01-seo-aeo-phase-1.md`](./docs/plans/2026-12-01-seo-a
 Vercel Web Analytics and Speed Insights (free Hobby tier), both enabled in the Vercel dashboard. Plan: [`docs/plans/2026-12-02-vercel-analytics.md`](./docs/plans/2026-12-02-vercel-analytics.md).
 
 - They run only on Vercel production and preview deployments: `ANALYTICS_ENABLED` in `src/lib/seo/site.ts` is decided at build time from `VERCEL_ENV`. Locally, in CI and in the browser tests no analytics script is requested.
-- `src/lib/analytics.ts` filters every event in the browser before it is sent. `/dashboard`, `/intake/*` and `/api/*` are never reported, and query strings and fragments are removed from every other URL.
+- `src/lib/analytics.ts` filters every event in the browser before it is sent. `/dashboard`, `/demo`, `/auth/*`, `/intake/*` and `/api/*` are never reported (`/login` is, path only), and query strings and fragments are removed from every other URL.
 - No custom events. This code sets no cookies.
 
 ## Switching From Demo Mode to Live Vision AI
@@ -92,8 +94,8 @@ Layers (enforced by `eslint.config.mjs` and tested in `tests/unit/lint-boundarie
 | Path | Role | Rules |
 | :--- | :--- | :--- |
 | `src/app/**`, `src/components/**` | UI: pages, layouts, components | Data only over HTTP (`/api/v1`): no `src/server` imports, no `fs`, no `process.env` |
-| `src/app/api/v1/**` | Route handlers | Parse → one service call → DTO; only `@/server/container`, `http`, `demo-session`, `dto` and `@/shared` |
-| `src/server/container.ts` | Composition root | The only file that picks implementations (JSON store, or Postgres when `DATABASE_URL` is set) |
+| `src/app/api/v1/**` | Route handlers | Parse → one service call → DTO; only `@/server/container`, `http`, `demo-session`, `auth/session`, `dto` and `@/shared` |
+| `src/server/container.ts` | Composition root | The only file that picks implementations (JSON store, or Postgres when `DATABASE_URL` is set; sign-in on when the Supabase settings are set too) |
 | `src/server/services/` | Business rules | No Next, no React, no `fs`, no `process.env`, no concrete repo |
 | `src/server/repos/types.ts` | Repo interfaces (async, scoped) | |
 | `src/server/repos/json/` | Sandboxed JSON demo store | The only code that touches the filesystem |
@@ -102,7 +104,9 @@ Layers (enforced by `eslint.config.mjs` and tested in `tests/unit/lint-boundarie
 | `src/server/repos/memory.ts` | In-memory repos for tests | |
 | `src/server/ai/` | `AiPort` interface + provider (Gemini / OpenAI / Anthropic / demo) | |
 | `src/server/config/env.ts` | Server environment | **The only file that reads env vars** (plus two public SEO files) |
-| `src/server/http.ts`, `demo-session.ts` | Request/response helpers, cookie session | The only server files that import Next |
+| `src/server/http.ts`, `demo-session.ts`, `auth/session.ts` | Request/response helpers (incl. the same-origin check), demo and sign-in cookies | The only server files that import Next |
+| `src/server/auth/**` | Identity port, Supabase Auth adapter (`supabase/`, plain `fetch`), session tokens | Only the container picks the adapter; handlers use only `auth/session` |
+| `src/proxy.ts` | Next Proxy: `/dashboard` without a session cookie → `/login` | Imports only `next/server` and `@/shared/auth/constants`; optimistic check only, `/api/v1/me` is the real one |
 | `src/server/log.ts`, `errors.ts`, `dto.ts` | Logger (closed field set, no bodies or PII), HTTP errors, DTO mappers | |
 | `src/shared/**` | zod schemas, API paths and DTO types | Used by both sides: no Next, no React |
 | `src/lib/**` | Isomorphic library code and types | No `src/server` imports |
@@ -134,6 +138,16 @@ npm run build && npm run smoke:db   # the production server on the test database
 The database tests only accept a local host and a database whose name ends in `_test`. CI runs all of this against a throwaway `postgres:17` service container (`REQUIRE_DB_TESTS=1`: the database suites must not skip).
 
 **Production** (owner actions in the plan): `DATABASE_URL` (Supabase transaction pooler) is set only in Vercel; `DATABASE_MIGRATION_URL` (session pooler) only as a secret of the GitHub Environment `production`, whose deployment branches must be restricted to `main` only (no tag rule) **before** the secret is added: any workflow on any branch can name an environment, and this rule is what keeps the credential away from code not yet on `main` (the same for `preview`, if used). Never put either in a local file, an issue or a chat. Migrations run from GitHub → Actions → **DB migrate** → Run workflow on `main`, target `production`, confirm `migrate` (status, migrate, seed, audit). **Release order: migrate, then deploy.** `GET /api/v1/health` answers `{ "ok": true, "store": "postgres" | "json" }`, or 503 when the database is unreachable or not seeded. Functions run in `pdx1` (Portland, `vercel.json`), next to the database in West US (Oregon, `us-west-2`), so client data is stored in the US.
+
+## Accounts
+
+Plan: [`docs/plans/2026-12-02-phase-4a-auth.md`](./docs/plans/2026-12-02-phase-4a-auth.md). Salon owners and staff sign in; pet parents never do.
+
+- **Switch.** Sign-in is on only when `DATABASE_URL`, `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` are all set (production: Vercel only, entered by the owner). Otherwise `GET /api/v1/me` says `enabled: false`, the `/api/v1/auth/*` routes answer `503 auth_unavailable`, `/login` explains and links to the demo, and everything else works as before.
+- **How it works.** Supabase Auth only proves who someone is. It sends the email and verifies the link or code, called with plain `fetch` from `src/server/auth/supabase/identity.ts` (no SDK, nothing from Supabase in the browser). The session is ours: an HttpOnly cookie `cs_session` (`v1.` + 256 random bits, 30 days, SameSite=Lax), stored in `app.sessions` only as its SHA-256. The emailed link carries the address and the 6-digit code in the URL fragment (`/auth/confirm#email=…&code=…`), the same pair the person could type, so one per-address attempt limit covers both; the page posts it only when the person presses **Continue**. Every `/api/v1/auth/*` POST requires a same-origin `Origin` header. Sign-in emails, confirmations and codes are rate limited in `app.rate_limits` (keys are hashes; no email or IP is stored).
+- **Email templates.** `supabase/templates/` (the owner pastes them into Supabase; see its README). A Free project created after 3 June 2026 cannot edit templates while it uses Supabase's built-in sender, and the default template's link does not work with this sign-in, so production sign-in needs a custom SMTP sender first. The built-in sender also sends only 2 emails an hour, and only to the project's team addresses.
+- **Ending sessions.** Sign-out deletes the row. Deleting a user in the Supabase dashboard does **not** end their sessions: run `delete from app.sessions where user_id = '<id>';` in the Supabase SQL editor (owner only), or wait for the 30-day expiry.
+- **Tests.** `tests/db/auth-api.test.ts` drives the real handlers against the test database and a local stand-in for Supabase Auth (`tests/helpers/fake-gotrue.ts`). `npm run build && npm run test:e2e:auth` runs the browser sign-in tests (port 3101; needs `TEST_DATABASE_URL`; migrates and seeds it).
 
 ## Local Development
 

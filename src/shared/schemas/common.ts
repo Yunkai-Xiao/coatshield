@@ -9,6 +9,7 @@ export const BODY_LIMITS = {
   detectBreed: 320_000,
   intakePatch: 2_048,
   salonUpdate: 4_096,
+  auth: 2_048,
 } as const;
 
 /** Maximum length, in characters, of each image data URL field. */

@@ -73,7 +73,7 @@ function getServerLocaleSnapshot(): Locale {
 
 /**
  * On marketing pages the URL decides the language (/zh, /ja, /ko, or unprefixed English),
- * so server HTML, navbar and widgets agree. On /intake and /dashboard the visitor's explicit
+ * so server HTML, navbar and widgets agree. On /intake, /demo, /dashboard and /login the visitor's explicit
  * choice applies, else the language of the last marketing page they read, else English.
  */
 export function LocaleProvider({ children }: { children: React.ReactNode }) {

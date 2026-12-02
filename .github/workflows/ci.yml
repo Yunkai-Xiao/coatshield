@@ -76,13 +76,25 @@ jobs:
       - run: npm run smoke:db
 
   # Browser tests (browser download plus a second build). Not nightly: the suite depends on
-  # nothing external. It runs on the JSON demo store (no DATABASE_URL).
+  # nothing external. The main suite runs on the JSON demo store (no DATABASE_URL); the sign-in
+  # suite (test:e2e:auth) on this job's own Postgres, with a local stand-in for Supabase Auth.
   e2e:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: coatshield_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres -h 127.0.0.1 -d coatshield_test" --health-interval 5s
+          --health-timeout 5s --health-retries 10
     env:
       AI_PROVIDER: demo
       NEXT_TELEMETRY_DISABLED: "1"
+      TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/coatshield_test
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -99,10 +111,13 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run build
       - run: npm run test:e2e
+      - run: npm run test:e2e:auth
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: playwright-report
-          path: playwright-report/
+          path: |
+            playwright-report/
+            playwright-report-auth/
           retention-days: 7
           if-no-files-found: ignore

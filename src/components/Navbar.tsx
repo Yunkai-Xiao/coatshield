@@ -65,7 +65,7 @@ export function Navbar() {
   const links = [
     { href: localizedPath(locale, "/"), match: "/", label: t.nav.overview },
     { href: "/intake/kumo-atelier", match: "/intake", label: t.nav.intakeDemo },
-    { href: "/dashboard", match: "/dashboard", label: t.nav.dashboard },
+    { href: "/demo", match: "/demo", label: t.nav.dashboard },
     { href: localizedPath(locale, "/templates"), match: "/templates", label: t.nav.templates },
     {
       href: localizedPath(locale, "/waiver-generator"),
@@ -125,6 +125,10 @@ export function Navbar() {
               )
             )}
           </div>
+          {/* Static link: the navbar never calls /api/v1/me; /login forwards a signed-in user. */}
+          <Link href="/login" className="btn btn-ghost btn-sm" id="nav-sign-in">
+            {t.nav.signIn}
+          </Link>
           <Link
             href="/intake/kumo-atelier"
             className="btn btn-primary btn-sm"

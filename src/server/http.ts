@@ -1,7 +1,7 @@
 import "server-only";
 import { NextResponse } from "next/server";
 import type { z } from "zod";
-import { HttpError } from "./errors";
+import { badOrigin, HttpError } from "./errors";
 import { errorFields, logEvent } from "./log";
 
 // Re-exported so existing imports from "@/server/http" keep working.
@@ -66,6 +66,27 @@ export function parseBody<S extends z.ZodType>(schema: S, data: unknown): z.infe
     );
   }
   return result.data;
+}
+
+/**
+ * CSRF guard for cookie-authenticated mutations: the Origin header must name this host (the
+ * comparison Next applies to Server Actions), and a Sec-Fetch-Site header, if sent, must say
+ * same-origin. Together with the application/json requirement and SameSite=Lax cookies.
+ */
+export function assertSameOrigin(request: Request): void {
+  const origin = request.headers.get("origin");
+  if (!origin || origin === "null") throw badOrigin();
+  let originHost: string;
+  try {
+    originHost = new URL(origin).host;
+  } catch {
+    throw badOrigin();
+  }
+  const host =
+    request.headers.get("x-forwarded-host") ?? request.headers.get("host") ?? new URL(request.url).host;
+  if (!originHost || originHost !== host) throw badOrigin();
+  const site = request.headers.get("sec-fetch-site");
+  if (site !== null && site !== "same-origin") throw badOrigin();
 }
 
 /** JSON response that no shared cache may store (responses depend on the visitor's cookie). */

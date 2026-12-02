@@ -6,3 +6,7 @@ export * as analyzeCoat from "@/app/api/v1/analyze-coat/route";
 export * as verifyVaccine from "@/app/api/v1/verify-vaccine/route";
 export * as detectBreed from "@/app/api/v1/detect-breed/route";
 export * as health from "@/app/api/v1/health/route";
+export * as me from "@/app/api/v1/me/route";
+export * as authEmail from "@/app/api/v1/auth/email/route";
+export * as authConfirm from "@/app/api/v1/auth/confirm/route";
+export * as authLogout from "@/app/api/v1/auth/logout/route";

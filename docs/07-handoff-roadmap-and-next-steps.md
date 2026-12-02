@@ -12,7 +12,7 @@
   - Strict audience separation: renders a clean salon-only header (`src/components/Navbar.tsx`) and warm, zero-shame coat-care guidance (*"Extra-TLC Fluffy Coat"* instead of harsh red risk warnings).
   - **Real 2-Stage Neural Breed Detection (`src/lib/vision-breed-detector.ts` + `src/lib/breeds.ts`):** Runs `COCO-SSD` (`lite_mobilenet_v2`) in WebGL to crop the dog/cat out of cluttered indoor backgrounds, then classifies across 120 Stanford dog/cat synsets via `MobileNetV2` into 25 localized salon breeds (with Top-3 candidate chips + optional Multimodal LLM upgrade via `/api/detect-breed`).
   - **Full Dynamic Salon Waiver & Dual-Mode E-Signature (`src/lib/waiver-template.ts` + `src/components/SignaturePad.tsx`):** Displays the full personalized 4-language contract in Step 4 (auto-adding Senior Care & Double-Coat Shave clauses), captures finger/mouse drawn or typed cursive signatures, and shows a printable signed receipt.
-- **Private Groomer Prep Desk (`/dashboard`):**
+- **Groomer Prep Desk (`/demo` public sandbox; `/dashboard` signed-in, Phase 4a):**
   - Blunt operational triage (`HIGH MATTING RISK`, `+45m demat`, `#5/#7 Humane Shave-Down`, `Quiet 1-on-1`, `Dryer Sensitive`), 1-click **Stylist Reading Language** toggle, salon policy settings, scannable QR code, and viewable/printable Signed Waiver Certificates.
 - **Free Lead-Magnet Tool (`/waiver-generator`):**
   - Public 4-language Grooming Matting, Senior & Cancellation Policy Generator with 1-click copy, Print/PDF, and deep link to `/intake/kumo-atelier?step=4`.

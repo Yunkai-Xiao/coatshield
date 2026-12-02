@@ -110,7 +110,7 @@ export function HomeView({ locale }: { locale: Locale }) {
                 <ArrowRight size={17} />
               </Link>
               <Link
-                href="/dashboard"
+                href="/demo"
                 className="btn btn-secondary"
                 id="hero-cta-dashboard"
               >
@@ -216,7 +216,7 @@ export function HomeView({ locale }: { locale: Locale }) {
                 {t.home.scenariosSubtitle}
               </p>
             </div>
-            <Link href="/dashboard" className="btn btn-secondary btn-sm">
+            <Link href="/demo" className="btn btn-secondary btn-sm">
               {t.home.ctaSecondary}
               <ArrowRight size={15} />
             </Link>
@@ -265,7 +265,7 @@ export function HomeView({ locale }: { locale: Locale }) {
                     {s.meta}
                   </p>
                   <Link
-                    href={`/dashboard?selected=${s.id}`}
+                    href={`/demo?selected=${s.id}`}
                     className="btn btn-ghost btn-sm"
                     style={{ alignSelf: "flex-start", paddingLeft: 0 }}
                   >

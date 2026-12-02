@@ -42,6 +42,7 @@ test("the limits are the documented ones", () => {
     detectBreed: 320_000,
     intakePatch: 2_048,
     salonUpdate: 4_096,
+    auth: 2_048,
   });
 });
 

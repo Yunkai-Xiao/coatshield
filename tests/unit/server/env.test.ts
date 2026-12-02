@@ -41,6 +41,19 @@ describe("serverEnv", () => {
     expect(serverEnv.databaseUrl()).toBe("postgres://u:p@127.0.0.1:1/x");
   });
 
+  test("supabase values are undefined when unset or empty, and read at call time", () => {
+    expect(serverEnv.supabaseUrl()).toBeUndefined();
+    expect(serverEnv.supabasePublishableKey()).toBeUndefined();
+    vi.stubEnv("SUPABASE_URL", "");
+    vi.stubEnv("SUPABASE_PUBLISHABLE_KEY", "");
+    expect(serverEnv.supabaseUrl()).toBeUndefined();
+    expect(serverEnv.supabasePublishableKey()).toBeUndefined();
+    vi.stubEnv("SUPABASE_URL", "https://ref.supabase.co");
+    vi.stubEnv("SUPABASE_PUBLISHABLE_KEY", "sb_publishable_test");
+    expect(serverEnv.supabaseUrl()).toBe("https://ref.supabase.co");
+    expect(serverEnv.supabasePublishableKey()).toBe("sb_publishable_test");
+  });
+
   test("keys are read at call time", () => {
     expect(serverEnv.aiKey("anthropic")).toBeUndefined();
     vi.stubEnv("ANTHROPIC_API_KEY", "test-key");

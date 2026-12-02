@@ -11,7 +11,8 @@ const PAGES = [
   { path: "/", checkConsole: true },
   { path: "/zh", checkConsole: true },
   { path: "/waiver-generator", checkConsole: true },
-  { path: "/dashboard", checkConsole: false },
+  { path: "/demo", checkConsole: false },
+  { path: "/login", checkConsole: false },
   // The intake page pre-warms models from (blocked) external hosts, so its console is not checked.
   { path: "/intake/kumo-atelier", checkConsole: false },
 ];
@@ -54,7 +55,7 @@ test("a same-origin request from the desk carries only the origin as referrer", 
     const referer = req.headers()["referer"];
     if (referer && new URL(req.url()).origin === new URL(baseURL!).origin) referers.push(referer);
   });
-  await page.goto("/dashboard?selected=cs-101", { waitUntil: "networkidle" });
+  await page.goto("/demo?selected=cs-101", { waitUntil: "networkidle" });
   expect(referers.length).toBeGreaterThan(0);
   for (const referer of referers) expect(referer).toBe(`${new URL(baseURL!).origin}/`);
 });

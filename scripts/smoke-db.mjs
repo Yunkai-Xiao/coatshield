@@ -56,6 +56,8 @@ const server = spawn(process.execPath, [NEXT_BIN, "start", "-p", String(PORT), "
     GEMINI_API_KEY: "",
     OPENAI_API_KEY: "",
     ANTHROPIC_API_KEY: "",
+    SUPABASE_URL: "",
+    SUPABASE_PUBLISHABLE_KEY: "",
     NEXT_TELEMETRY_DISABLED: "1",
   },
   stdio: ["ignore", "ignore", "inherit"],

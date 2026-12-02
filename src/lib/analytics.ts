@@ -1,9 +1,10 @@
 // What Vercel Web Analytics and Speed Insights may see. One rule for both products, applied
 // in the browser before anything is sent (see docs/plans/2026-12-02-vercel-analytics.md):
-// the private pages (the groomer desk, intake links, the API) report nothing, and every other
+// the private pages (the groomer desks, sign-in links, intake links, the API) report nothing, and every other
 // URL is reported without its query string or fragment.
 
-export const PRIVATE_PREFIXES = ["/dashboard", "/intake", "/api"] as const;
+// /login is deliberately not private: its page view (path only) measures the sign-up funnel.
+export const PRIVATE_PREFIXES = ["/dashboard", "/demo", "/auth", "/intake", "/api"] as const;
 
 /** The app's dynamic route params. Any other `[name]` in a route came from a query string. */
 export const ROUTE_PARAMS = ["lang", "slug"] as const;
@@ -12,7 +13,7 @@ const ABSOLUTE_URL = /^[a-z][a-z0-9+.-]*:\/\//i;
 const ROUTE_PARAM = /\[(?:\.\.\.)?([^\]]*)\]/g;
 
 /**
- * True for `/dashboard`, `/intake`, `/api` and anything under them, case-insensitive and after
+ * True for each of PRIVATE_PREFIXES and anything under it, case-insensitive and after
  * percent-decoding (`/%64ashboard` is the desk too). A path that cannot be decoded counts as private.
  */
 export function isPrivatePath(pathname: string): boolean {

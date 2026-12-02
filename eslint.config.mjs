@@ -60,7 +60,8 @@ const UI_MODULES = {
 
 const NEXT = {
   group: ["next", "next/*"],
-  message: "Only src/server/http.ts and src/server/demo-session.ts may import Next.",
+  message:
+    "Only src/server/http.ts, src/server/demo-session.ts and src/server/auth/session.ts may import Next.",
 };
 
 // Concrete implementations, by alias or by any relative path (e.g. "../repos/json").
@@ -74,22 +75,26 @@ const IMPLS = {
     "@/server/ai/provider",
     "@/server/repos/postgres",
     "@/server/repos/postgres/**",
+    "@/server/auth/supabase",
+    "@/server/auth/supabase/**",
     "**/repos/json",
     "**/repos/json/**",
     "**/repos/memory",
     "**/ai/provider",
     "**/repos/postgres",
     "**/repos/postgres/**",
+    "**/auth/supabase",
+    "**/auth/supabase/**",
   ],
   message: IMPLS_MESSAGE,
 };
 const IMPLS_RELATIVE = {
-  regex: "^\\.\\.?/(.*/)?(repos/(json|memory|postgres)|ai/provider)(/.*)?$",
+  regex: "^\\.\\.?/(.*/)?(repos/(json|memory|postgres)|ai/provider|auth/supabase)(/.*)?$",
   message: IMPLS_MESSAGE,
 };
 
 const HANDLER_MESSAGE =
-  "Route handlers use @/server/container, @/server/http, @/server/demo-session and @/server/dto only.";
+  "Route handlers use @/server/container, @/server/http, @/server/demo-session, @/server/auth/session and @/server/dto only.";
 const HANDLER_INTERNALS = {
   group: [
     "@/server/repos/**",
@@ -101,13 +106,17 @@ const HANDLER_INTERNALS = {
     "@/server/demo-sid",
     "@/server/demo",
     "@/server/demo/**",
+    "@/server/auth/types",
+    "@/server/auth/token",
+    "@/server/auth/supabase",
+    "@/server/auth/supabase/**",
   ],
   message: HANDLER_MESSAGE,
 };
 // The same modules by relative path (e.g. "../../../../server/config/env").
 const HANDLER_INTERNALS_RELATIVE = {
   regex:
-    "^\\.\\.?/(.*/)?server/((repos|ai|services|config|demo)(/.*)?|log|errors|demo-sid)$",
+    "^\\.\\.?/(.*/)?server/((repos|ai|services|config|demo)(/.*)?|log|errors|demo-sid|auth/(types|token|supabase(/.*)?))$",
   message: HANDLER_MESSAGE,
 };
 
@@ -165,6 +174,7 @@ const NO_DYNAMIC_IMPLS = [
   "[/]repos[/]memory$",
   "[/]ai[/]provider$",
   "[/]repos[/]postgres([/].*)?$",
+  "[/]auth[/]supabase([/].*)?$",
 ].map((p) => dynamicImportBan(p, IMPLS_MESSAGE));
 const NO_DYNAMIC_HANDLER_INTERNALS = [
   "server[/]repos([/].*)?$",
@@ -175,7 +185,14 @@ const NO_DYNAMIC_HANDLER_INTERNALS = [
   "server[/]errors$",
   "server[/]demo-sid$",
   "server[/]demo([/].*)?$",
+  "server[/]auth[/]types$",
+  "server[/]auth[/]token$",
+  "server[/]auth[/]supabase([/].*)?$",
 ].map((p) => dynamicImportBan(p, HANDLER_MESSAGE));
+
+// src/proxy.ts runs before every matched request: an optimistic cookie check, nothing more.
+const PROXY_MESSAGE = "src/proxy.ts may import only next/server and @/shared/auth/constants.";
+const ONLY_PROXY_IMPORTS = { regex: "^(?!(next/server|@/shared/auth/constants)$)", message: PROXY_MESSAGE };
 
 // The SEO exception: only these public, non-secret variables, and only as process.env.NAME.
 const PUBLIC_SEO_ENV = [
@@ -346,8 +363,8 @@ const eslintConfig = defineConfig([
     patterns: [...SERVER_UI, NEXT, IMPLS, IMPLS_RELATIVE],
     syntax: [NO_USE_CLIENT, ...NO_DYNAMIC_UI, ...NO_DYNAMIC_IMPLS],
   }),
-  // 8. The two server files that wrap Next (responses, cookies).
-  boundary(["src/server/http.ts", "src/server/demo-session.ts"], {
+  // 8. The three server files that wrap Next (responses, cookies).
+  boundary(["src/server/http.ts", "src/server/demo-session.ts", "src/server/auth/session.ts"], {
     patterns: [...SERVER_UI, IMPLS, IMPLS_RELATIVE],
     syntax: [NO_USE_CLIENT, ...NO_DYNAMIC_UI, ...NO_DYNAMIC_IMPLS],
   }),
@@ -380,6 +397,12 @@ const eslintConfig = defineConfig([
     patterns: [ONLY_LOGGER],
     syntax: [NO_USE_CLIENT, ...INSTRUMENTATION_SYNTAX],
   }),
+  // 13. Next's Proxy (the /dashboard redirect): the cookie name and next/server only. No server
+  //     code, no database, no environment (block 0's bans apply too).
+  boundary(["src/proxy.ts"], {
+    patterns: [ONLY_PROXY_IMPORTS],
+    syntax: [NO_USE_CLIENT, { selector: "ImportExpression", message: PROXY_MESSAGE }],
+  }),
 
   // Override default ignores of eslint-config-next.
   globalIgnores([
@@ -391,6 +414,7 @@ const eslintConfig = defineConfig([
     // Test and report output.
     "coverage/**",
     "playwright-report/**",
+    "playwright-report-auth/**",
     "test-results/**",
   ]),
 ]);

@@ -699,7 +699,7 @@ function IntakeContent() {
               }}
             >
               <Link
-                href={`/dashboard?selected=${submittedId}`}
+                href={`/demo?selected=${submittedId}`}
                 className="btn btn-accent"
                 id="success-view-dashboard"
               >
@@ -1727,8 +1727,8 @@ function IntakeContent() {
         >
           <span>Powered by CoatShield · White-labeled Pet Parent View</span>
           <div style={{ display: "flex", gap: 14 }}>
-            <Link href="/dashboard" style={{ textDecoration: "underline" }}>
-              Switch to Private Groomer Desk →
+            <Link href="/demo" style={{ textDecoration: "underline" }}>
+              Open the demo Groomer Desk →
             </Link>
             <Link href="/" style={{ textDecoration: "underline" }}>
               Back to Product Overview

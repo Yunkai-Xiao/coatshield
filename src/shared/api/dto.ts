@@ -64,7 +64,27 @@ export type ApiErrorCode =
   | "not_found"
   | "service_unavailable"
   | "session_expired"
+  | "unauthorized"
+  | "bad_origin"
+  | "rate_limited"
+  | "auth_unavailable"
+  | "invalid_token"
   | "server_error";
+
+export type AuthMethod = "email" | "google";
+
+/** GET /api/v1/me. The user's id is never sent; `salon` is always null until Phase 4a-2. */
+export interface MeResponse {
+  auth: { enabled: boolean; methods: AuthMethod[] };
+  user: { email: string } | null;
+  salon: { slug: string; name: string; role: "owner" | "staff" } | null;
+}
+
+/** POST /api/v1/auth/confirm: the page to open (a path under /dashboard). */
+export interface ConfirmResponse {
+  ok: true;
+  next: string;
+}
 
 export interface ApiErrorResponse {
   error: string;

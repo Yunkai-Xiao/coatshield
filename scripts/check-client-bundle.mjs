@@ -10,6 +10,11 @@ const FORBIDDEN = [
   "SUPABASE_SERVICE_ROLE_KEY",
   "service_role",
   "app.demo_sandboxes",
+  "app.sessions",
+  "app.users",
+  "SUPABASE_URL",
+  "SUPABASE_PUBLISHABLE_KEY",
+  "/auth/v1/",
   "postgres://",
   "postgresql://",
 ];
