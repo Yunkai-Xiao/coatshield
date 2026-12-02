@@ -48,6 +48,17 @@ export const serverEnv = {
   databaseUrl(): string | undefined {
     return process.env.DATABASE_URL || undefined;
   },
+  /**
+   * The Supabase project URL (`https://<ref>.supabase.co`). Sign-in is on only when this,
+   * supabasePublishableKey() and databaseUrl() are all set. Not a secret, but never sent to the browser.
+   */
+  supabaseUrl(): string | undefined {
+    return process.env.SUPABASE_URL || undefined;
+  },
+  /** The Supabase publishable (or legacy anon) key. Public by design; entered by the owner in Vercel. */
+  supabasePublishableKey(): string | undefined {
+    return process.env.SUPABASE_PUBLISHABLE_KEY || undefined;
+  },
   /** Tests only: redirects the demo store. Must stay unset on Vercel. */
   dataDirOverride(): string | undefined {
     return process.env.COATSHIELD_DATA_DIR || undefined;

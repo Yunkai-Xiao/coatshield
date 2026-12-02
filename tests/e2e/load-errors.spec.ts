@@ -77,7 +77,7 @@ test("intake: a real vaccine document waits for the AI mode; the sample still wo
 
 test("desk: a failed load is an error with a retry, not an empty queue", async ({ page }) => {
   await failFirst(page, apiPaths.intakes);
-  await page.goto("/dashboard");
+  await page.goto("/demo");
 
   await expect(page.locator("#dash-load-error")).toContainText(UI.en.demo.loadError);
   await expect(page.locator("#dash-stat-total")).toHaveText("—");

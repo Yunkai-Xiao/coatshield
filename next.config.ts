@@ -32,12 +32,15 @@ const nextConfig: NextConfig = {
   // so crawlers can see it).
   // Every response sets Referrer-Policy: strict-origin, so no request (including the analytics
   // scripts and beacons, and `document.referrer` on the next page) carries a path or query
-  // string such as /dashboard?selected=<intake id>; only the origin is sent.
+  // string such as /demo?selected=<intake id>; only the origin is sent.
   async headers() {
     return [
       { source: "/:path*", headers: [{ key: "Referrer-Policy", value: "strict-origin" }] },
       { source: "/api/:path*", headers: NOINDEX_HEADER },
       { source: "/dashboard", headers: NOINDEX_HEADER },
+      { source: "/demo", headers: NOINDEX_HEADER },
+      { source: "/login", headers: NOINDEX_HEADER },
+      { source: "/auth/:path*", headers: NOINDEX_HEADER },
       { source: "/intake/:path*", headers: NOINDEX_HEADER },
     ];
   },

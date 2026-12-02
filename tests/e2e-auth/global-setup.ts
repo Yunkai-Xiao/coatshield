@@ -1,0 +1,84 @@
+// Starts the sign-in browser-test run: migrates and seeds the local test database, starts the
+// stand-in identity provider, then the production build on Postgres with sign-in on. Refuses to
+// run against anything but the checked local _test database, and unless the app reports sign-in
+// on and demo AI. Returns the teardown.
+import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+import type { FullConfig } from "@playwright/test";
+import {
+  parseTestDatabaseUrl,
+  readTestDatabaseUrl,
+  testDatabaseUrlOf,
+} from "../../scripts/lib/test-database.mjs";
+import { assertDemoMode } from "../e2e/global-setup";
+import { portInUse, ROOT, startNextServer } from "../e2e/server";
+import { startFakeGoTrue } from "../helpers/fake-gotrue";
+import { AUTH_BASE_URL, AUTH_PORT, FAKE_GOTRUE_ENV } from "./env";
+
+const TSX = path.join(ROOT, "node_modules", "tsx", "dist", "cli.mjs");
+
+/** Runs one database script (migrate, seed) against the test database; never prints the URL. */
+function runDbScript(script: string, url: string): void {
+  const run = spawnSync(process.execPath, [TSX, path.join(ROOT, "scripts", "db", script)], {
+    cwd: ROOT,
+    stdio: "inherit",
+    env: { ...process.env, DATABASE_MIGRATION_URL: url },
+  });
+  if (run.status !== 0) throw new Error(`${script} failed (exit ${run.status})`);
+}
+
+export default async function globalSetup(config: FullConfig): Promise<() => Promise<void>> {
+  void config;
+  const raw = readTestDatabaseUrl(ROOT);
+  if (!raw) throw new Error("TEST_DATABASE_URL is required for the sign-in browser tests");
+  // Throws unless it is a local host and a database whose name ends in _test.
+  const url = testDatabaseUrlOf(parseTestDatabaseUrl(raw));
+
+  if (await portInUse(AUTH_PORT)) throw new Error(`Port ${AUTH_PORT} is already in use; stop that server first.`);
+  if (!fs.existsSync(path.join(ROOT, ".next", "BUILD_ID"))) {
+    throw new Error("No production build: run `npm run build` first");
+  }
+
+  runDbScript("migrate.ts", url);
+  runDbScript("seed-demo.ts", url);
+
+  const fake = await startFakeGoTrue();
+  process.env[FAKE_GOTRUE_ENV] = fake.url;
+
+  // Blank, not deleted: Next would reload a deleted variable from .env.local.
+  const env: NodeJS.ProcessEnv = {
+    ...process.env,
+    DATABASE_URL: url,
+    SUPABASE_URL: fake.url,
+    SUPABASE_PUBLISHABLE_KEY: "test-key",
+    AI_PROVIDER: "demo",
+    GEMINI_API_KEY: "",
+    OPENAI_API_KEY: "",
+    ANTHROPIC_API_KEY: "",
+    GEMINI_MODEL: "",
+    OPENAI_MODEL: "",
+    ANTHROPIC_MODEL: "",
+    VERCEL_ENV: "",
+    NEXT_TELEMETRY_DISABLED: "1",
+  };
+
+  try {
+    return await startNextServer({
+      port: AUTH_PORT,
+      env,
+      check: async () => {
+        const res = await fetch(`${AUTH_BASE_URL}/api/v1/me`);
+        const body = (await res.json().catch(() => null)) as { auth?: { enabled?: boolean } } | null;
+        if (!res.ok || body?.auth?.enabled !== true) {
+          throw new Error(`Refusing to run: sign-in is not on in the server under test (status ${res.status})`);
+        }
+        await assertDemoMode(AUTH_BASE_URL);
+      },
+      cleanup: () => fake.close(),
+    });
+  } catch (err) {
+    await fake.close();
+    throw err;
+  }
+}

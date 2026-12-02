@@ -3,7 +3,7 @@ import { TEMPLATE_SLUGS } from "@/content/templates";
 import { languageAlternates, localizedPath, MARKETING_LOCALES } from "@/lib/seo/locales";
 import { absoluteUrl, CONTENT_UPDATED } from "@/lib/seo/site";
 
-// Indexable marketing pages only: never /dashboard, /intake/*, /api/* or /llms.txt.
+// Indexable marketing pages only: never /dashboard, /demo, /login, /auth/*, /intake/*, /api/* or /llms.txt.
 const MARKETING_PATHS = [
   "/",
   "/waiver-generator",

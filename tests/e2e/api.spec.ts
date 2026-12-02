@@ -111,7 +111,7 @@ test("the six legacy /api paths answer like /api/v1", async ({ request }) => {
 });
 
 test("private routes send X-Robots-Tag", async ({ request }) => {
-  for (const path of ["/api/v1/salon", "/api/salon", "/dashboard", "/intake/kumo-atelier"]) {
+  for (const path of ["/api/v1/salon", "/api/salon", "/demo", "/intake/kumo-atelier"]) {
     const res = await request.get(path);
     expect(res.headers()["x-robots-tag"], path).toBe("noindex, nofollow");
   }

@@ -10,6 +10,10 @@ test("the API lives under /api/v1", () => {
   expect(apiPaths.verifyVaccine).toBe("/api/v1/verify-vaccine");
   expect(apiPaths.detectBreed).toBe("/api/v1/detect-breed");
   expect(apiPaths.health).toBe("/api/v1/health");
+  expect(apiPaths.me).toBe("/api/v1/me");
+  expect(apiPaths.authEmail).toBe("/api/v1/auth/email");
+  expect(apiPaths.authConfirm).toBe("/api/v1/auth/confirm");
+  expect(apiPaths.authLogout).toBe("/api/v1/auth/logout");
 });
 
 test("ids are encoded", () => {

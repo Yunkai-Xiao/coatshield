@@ -103,6 +103,20 @@ const mustFail: [string, string][] = [
   ["src/app/api/v1/zz/route.ts", 'import { DEMO_SALON } from "@/server/demo/seed-data";\nexport const x = DEMO_SALON;\n'],
   ["src/app/api/v1/intakes/route.ts", 'import { MAX_SANDBOXES } from "../../../../server/demo/limits";\nexport const x = MAX_SANDBOXES;\n'],
   ["src/app/api/v1/intakes/route.ts", 'export const f = () => import("@/server/demo/seed-data");\n'],
+  // Phase 4a: the identity adapter is an implementation; handlers reach auth only through the
+  // session module and the container; src/proxy.ts imports next/server and the cookie name only.
+  ["src/server/services/zz-probe.ts", 'import { createSupabaseIdentity } from "@/server/auth/supabase/identity";\nexport const x = createSupabaseIdentity;\n'],
+  ["src/server/services/zz-probe.ts", 'export const f = () => import("../auth/supabase/identity");\n'],
+  ["src/app/api/v1/zz/route.ts", 'import { newSessionToken } from "@/server/auth/token";\nexport const x = newSessionToken;\n'],
+  ["src/app/api/v1/auth/email/route.ts", 'import { createSupabaseIdentity } from "../../../../../server/auth/supabase/identity";\nexport const x = createSupabaseIdentity;\n'],
+  ["src/app/api/v1/zz/route.ts", 'export const f = () => import("@/server/auth/types");\n'],
+  ["src/server/services/zz-probe.ts", 'import { cookies } from "next/headers";\nexport const x = cookies;\n'],
+  ["src/proxy.ts", 'import { authService } from "@/server/container";\nexport const x = authService;\n'],
+  ["src/proxy.ts", 'export const x = process.env.SUPABASE_URL;\n'],
+  ["src/proxy.ts", 'import { safeNextPath } from "@/shared/auth/next-path";\nexport const x = safeNextPath;\n'],
+  ["src/proxy.ts", 'export const f = () => import("next/server");\n'],
+  ["src/components/zz-probe.tsx", USE_CLIENT + 'import { authCookies } from "@/server/auth/session";\nexport const x = authCookies;\n'],
+  ["src/server/auth/supabase/zz-probe.ts", 'export const x = process.env.X;\n'],
 ];
 
 const mustPass: [string, string][] = [
@@ -149,6 +163,11 @@ const mustPass: [string, string][] = [
     "src/server/container.ts",
     'import { postgresRepos } from "@/server/repos/postgres";\nexport const x = postgresRepos;\n',
   ],
+  ["src/app/api/v1/zz/route.ts", 'import { authCookies } from "@/server/auth/session";\nexport const x = authCookies;\n'],
+  ["src/server/auth/session.ts", 'import { cookies } from "next/headers";\nexport const x = cookies;\n'],
+  ["src/proxy.ts", 'import { NextResponse } from "next/server";\nimport { SESSION_COOKIE } from "@/shared/auth/constants";\nexport const x = [NextResponse, SESSION_COOKIE];\n'],
+  ["src/server/container.ts", 'import { createSupabaseIdentity } from "@/server/auth/supabase/identity";\nexport const x = createSupabaseIdentity;\n'],
+  ["src/server/services/zz-probe.ts", 'import type { AuthCookies } from "@/server/auth/session";\nimport { sessionIdOf } from "@/server/auth/token";\nexport type X = AuthCookies;\nexport const y = sessionIdOf;\n'],
 ];
 
 describe("lint boundaries", () => {

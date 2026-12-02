@@ -118,6 +118,7 @@ export interface UIStrings {
     waiverTool: string;
     templates: string;
     tryIntake: string;
+    signIn: string;
   };
   home: {
     eyebrow: string;
@@ -273,6 +274,37 @@ export interface UIStrings {
     retry: string;
     loading: string;
   };
+  /** Sign-in pages (/login, /auth/confirm) and the signed-in desk (/dashboard). */
+  auth: {
+    loginTitle: string;
+    loginSubtitle: string;
+    emailLabel: string;
+    sendLink: string;
+    sending: string;
+    sentTitle: string;
+    sentBody: string;
+    codeLabel: string;
+    verifyCode: string;
+    useDifferentEmail: string;
+    haveCode: string;
+    confirmTitle: string;
+    confirmBody: string;
+    confirmButton: string;
+    errorInvalidLink: string;
+    errorRateLimited: string;
+    errorEmail: string;
+    errorGeneric: string;
+    unavailableTitle: string;
+    unavailableBody: string;
+    tryDemo: string;
+    demoHint: string;
+    privacyNote: string;
+    signedInAs: string;
+    signOut: string;
+    noSalonTitle: string;
+    noSalonBody: string;
+    checking: string;
+  };
 }
 
 export const UI: Record<Locale, UIStrings> = {
@@ -284,6 +316,7 @@ export const UI: Record<Locale, UIStrings> = {
       waiverTool: "Free Waiver Tool",
       templates: "Templates",
       tryIntake: "Try 60s Intake",
+      signIn: "Sign in",
     },
     home: {
       eyebrow: "Built for Boutique & Asian Fusion Grooming Salons",
@@ -471,6 +504,36 @@ export const UI: Record<Locale, UIStrings> = {
       retry: "Try again",
       loading: "Loading the salon's current details…",
     },
+    auth: {
+      loginTitle: "Sign in to your salon desk",
+      loginSubtitle: "Enter your work email. We'll send a sign-in link and a 6-digit code. No password needed.",
+      emailLabel: "Email",
+      sendLink: "Email me a sign-in link",
+      sending: "Sending…",
+      sentTitle: "Check your email",
+      sentBody: "If the address is valid, a sign-in email is on its way. Open the link in it, or enter the 6-digit code here. Both expire after a short time.",
+      codeLabel: "6-digit code",
+      verifyCode: "Verify and sign in",
+      useDifferentEmail: "Use a different email",
+      haveCode: "I already have a code",
+      confirmTitle: "Finish signing in",
+      confirmBody: "Press the button to sign in on this device.",
+      confirmButton: "Continue",
+      errorInvalidLink: "This sign-in link or code is invalid or has expired. Please request a new one.",
+      errorRateLimited: "Too many attempts. Please wait a few minutes and try again.",
+      errorEmail: "Enter a valid email address.",
+      errorGeneric: "Something went wrong. Please try again.",
+      unavailableTitle: "Sign-in isn't available here yet",
+      unavailableBody: "Salon accounts are not switched on in this environment. You can still try the demo desk.",
+      tryDemo: "Open the demo desk",
+      demoHint: "Just looking? The demo needs no account.",
+      privacyNote: "We use your email only to sign you in and to contact you about your salon account.",
+      signedInAs: "Signed in as",
+      signOut: "Sign out",
+      noSalonTitle: "Your salon isn't set up yet",
+      noSalonBody: "You're signed in, but this account isn't linked to a salon yet. Salon setup is opening soon. Until then, the demo desk shows how the Groomer Desk works.",
+      checking: "Checking your session…",
+    },
   },
   zh: {
     nav: {
@@ -480,6 +543,7 @@ export const UI: Record<Locale, UIStrings> = {
       waiverTool: "免费免责协议工具",
       templates: "协议模板",
       tryIntake: "体验60秒预检",
+      signIn: "登录",
     },
     home: {
       eyebrow: "专为精品宠物沙龙与日韩精修美容店打造",
@@ -657,6 +721,36 @@ export const UI: Record<Locale, UIStrings> = {
       retry: "重试",
       loading: "正在加载门店的最新信息…",
     },
+    auth: {
+      loginTitle: "登录您的门店工作台",
+      loginSubtitle: "输入您的工作邮箱，我们会发送登录链接和 6 位验证码，无需密码。",
+      emailLabel: "邮箱",
+      sendLink: "发送登录链接",
+      sending: "发送中…",
+      sentTitle: "请查收邮件",
+      sentBody: "如果邮箱有效，登录邮件已在发送途中。请打开邮件中的链接，或在此输入 6 位验证码。两者都会在短时间后失效。",
+      codeLabel: "6 位验证码",
+      verifyCode: "验证并登录",
+      useDifferentEmail: "换一个邮箱",
+      haveCode: "我已有验证码",
+      confirmTitle: "完成登录",
+      confirmBody: "点击按钮，在此设备上登录。",
+      confirmButton: "继续",
+      errorInvalidLink: "此登录链接或验证码无效或已过期，请重新获取。",
+      errorRateLimited: "尝试次数过多，请几分钟后再试。",
+      errorEmail: "请输入有效的邮箱地址。",
+      errorGeneric: "出了点问题，请重试。",
+      unavailableTitle: "此环境暂未开放登录",
+      unavailableBody: "此环境尚未开启门店账号，您仍可体验演示工作台。",
+      tryDemo: "打开演示工作台",
+      demoHint: "只是想看看？演示无需账号。",
+      privacyNote: "您的邮箱仅用于登录以及就门店账号与您联系。",
+      signedInAs: "已登录：",
+      signOut: "退出登录",
+      noSalonTitle: "您的门店尚未开通",
+      noSalonBody: "您已登录，但此账号尚未关联门店。门店开通功能即将上线，在此之前可以通过演示工作台了解美容师工作台。",
+      checking: "正在检查登录状态…",
+    },
   },
   ja: {
     nav: {
@@ -666,6 +760,7 @@ export const UI: Record<Locale, UIStrings> = {
       waiverTool: "無料同意書作成",
       templates: "テンプレート",
       tryIntake: "60秒事前チェック",
+      signIn: "ログイン",
     },
     home: {
       eyebrow: "ブティック＆アジアンフュージョン専門サロン向け",
@@ -845,6 +940,36 @@ export const UI: Record<Locale, UIStrings> = {
       retry: "再試行",
       loading: "サロンの最新情報を読み込んでいます…",
     },
+    auth: {
+      loginTitle: "サロンデスクにログイン",
+      loginSubtitle: "仕事用のメールアドレスを入力してください。ログインリンクと6桁のコードをお送りします。パスワードは不要です。",
+      emailLabel: "メールアドレス",
+      sendLink: "ログインリンクを送信",
+      sending: "送信中…",
+      sentTitle: "メールをご確認ください",
+      sentBody: "アドレスが有効であれば、ログイン用のメールをお送りしました。メール内のリンクを開くか、6桁のコードをここに入力してください。どちらも短時間で無効になります。",
+      codeLabel: "6桁のコード",
+      verifyCode: "確認してログイン",
+      useDifferentEmail: "別のメールアドレスを使う",
+      haveCode: "コードをお持ちの方",
+      confirmTitle: "ログインを完了",
+      confirmBody: "ボタンを押して、この端末でログインします。",
+      confirmButton: "続ける",
+      errorInvalidLink: "このログインリンクまたはコードは無効か、有効期限が切れています。もう一度リクエストしてください。",
+      errorRateLimited: "試行回数が多すぎます。数分後にもう一度お試しください。",
+      errorEmail: "有効なメールアドレスを入力してください。",
+      errorGeneric: "問題が発生しました。もう一度お試しください。",
+      unavailableTitle: "ここではまだログインできません",
+      unavailableBody: "この環境ではサロンアカウントが有効になっていません。デモデスクはお試しいただけます。",
+      tryDemo: "デモデスクを開く",
+      demoHint: "まずは見てみたい方へ：デモはアカウント不要です。",
+      privacyNote: "メールアドレスは、ログインとサロンアカウントに関するご連絡にのみ使用します。",
+      signedInAs: "ログイン中：",
+      signOut: "ログアウト",
+      noSalonTitle: "サロンの設定がまだ完了していません",
+      noSalonBody: "ログイン済みですが、このアカウントはまだサロンに紐づいていません。サロン設定はまもなく公開予定です。それまではデモデスクで機能をご確認いただけます。",
+      checking: "ログイン状態を確認中…",
+    },
   },
   ko: {
     nav: {
@@ -854,6 +979,7 @@ export const UI: Record<Locale, UIStrings> = {
       waiverTool: "무료 동의서 생성기",
       templates: "양식 모음",
       tryIntake: "60초 사전 체크",
+      signIn: "로그인",
     },
     home: {
       eyebrow: "부티크 및 아시안 퓨전 애견미용실 전용",
@@ -1033,6 +1159,36 @@ export const UI: Record<Locale, UIStrings> = {
       loadError: "매장의 최신 정보를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.",
       retry: "다시 시도",
       loading: "매장의 최신 정보를 불러오는 중…",
+    },
+    auth: {
+      loginTitle: "살롱 데스크 로그인",
+      loginSubtitle: "업무용 이메일을 입력하세요. 로그인 링크와 6자리 코드를 보내드립니다. 비밀번호는 필요 없습니다.",
+      emailLabel: "이메일",
+      sendLink: "로그인 링크 보내기",
+      sending: "보내는 중…",
+      sentTitle: "이메일을 확인하세요",
+      sentBody: "주소가 유효하면 로그인 이메일이 발송됩니다. 이메일의 링크를 열거나 6자리 코드를 여기에 입력하세요. 둘 다 잠시 후 만료됩니다.",
+      codeLabel: "6자리 코드",
+      verifyCode: "확인 후 로그인",
+      useDifferentEmail: "다른 이메일 사용",
+      haveCode: "이미 코드가 있어요",
+      confirmTitle: "로그인 완료",
+      confirmBody: "버튼을 눌러 이 기기에서 로그인하세요.",
+      confirmButton: "계속",
+      errorInvalidLink: "로그인 링크 또는 코드가 잘못되었거나 만료되었습니다. 다시 요청해 주세요.",
+      errorRateLimited: "시도 횟수가 너무 많습니다. 몇 분 후 다시 시도해 주세요.",
+      errorEmail: "올바른 이메일 주소를 입력하세요.",
+      errorGeneric: "문제가 발생했습니다. 다시 시도해 주세요.",
+      unavailableTitle: "아직 로그인을 사용할 수 없습니다",
+      unavailableBody: "이 환경에서는 살롱 계정이 아직 활성화되지 않았습니다. 데모 데스크는 체험하실 수 있습니다.",
+      tryDemo: "데모 데스크 열기",
+      demoHint: "둘러보기만 하시나요? 데모는 계정 없이 이용할 수 있습니다.",
+      privacyNote: "이메일은 로그인과 살롱 계정 관련 안내에만 사용됩니다.",
+      signedInAs: "로그인 계정:",
+      signOut: "로그아웃",
+      noSalonTitle: "살롱이 아직 설정되지 않았습니다",
+      noSalonBody: "로그인되었지만 이 계정은 아직 살롱에 연결되어 있지 않습니다. 살롱 설정 기능이 곧 열립니다. 그동안 데모 데스크에서 기능을 살펴보세요.",
+      checking: "로그인 상태 확인 중…",
     },
   },
 };

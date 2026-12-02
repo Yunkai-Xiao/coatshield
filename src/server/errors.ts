@@ -32,6 +32,22 @@ export const serviceUnavailable = () =>
 export const sessionExpired = () =>
   new HttpError(409, "session_expired", "The demo session expired. Please try again.");
 
+/** No valid session (the desk API, 4a-2). */
+export const unauthorized = () => new HttpError(401, "unauthorized", "Sign in required");
+
+/** A cookie-authenticated mutation without a same-origin Origin header (CSRF guard). */
+export const badOrigin = () => new HttpError(403, "bad_origin", "Cross-site request refused");
+
+export const rateLimited = () =>
+  new HttpError(429, "rate_limited", "Too many attempts. Try again later.");
+
+/** Sign-in is not configured here (no database or no Supabase settings). */
+export const authUnavailable = () =>
+  new HttpError(503, "auth_unavailable", "Sign-in is not available");
+
+export const invalidToken = () =>
+  new HttpError(401, "invalid_token", "The sign-in link or code is invalid or has expired");
+
 /** An AI provider answered with a non-2xx status. Carries only the provider and the status. */
 export class ProviderHttpError extends Error {
   constructor(

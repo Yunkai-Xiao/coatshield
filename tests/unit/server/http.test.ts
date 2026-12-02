@@ -1,6 +1,13 @@
 import { describe, expect, test } from "vitest";
 import { z } from "zod";
-import { errorResponse, HttpError, jsonNoStore, parseBody, readJsonBody } from "@/server/http";
+import {
+  assertSameOrigin,
+  errorResponse,
+  HttpError,
+  jsonNoStore,
+  parseBody,
+  readJsonBody,
+} from "@/server/http";
 import { setLogSink, type LogEntry } from "@/server/log";
 import { streamRequest } from "../../helpers/visitor";
 
@@ -142,5 +149,45 @@ describe("jsonNoStore", () => {
     expect(res.status).toBe(201);
     expect(res.headers.get("cache-control")).toBe("private, no-store");
     expect(await res.json()).toEqual({ ok: true });
+  });
+});
+
+describe("assertSameOrigin", () => {
+  const req = (headers: Record<string, string>) =>
+    new Request(URL_, { method: "POST", headers: { "content-type": "application/json", ...headers }, body: "{}" });
+  const code = (headers: Record<string, string>) => {
+    try {
+      assertSameOrigin(req(headers));
+      return "ok";
+    } catch (err) {
+      if (err instanceof HttpError) return `${err.status} ${err.code}`;
+      throw err;
+    }
+  };
+
+  test("the same host passes", () => {
+    expect(code({ origin: "http://test.local" })).toBe("ok");
+    expect(code({ origin: "http://test.local", "sec-fetch-site": "same-origin" })).toBe("ok");
+    expect(code({ origin: "https://app.test", host: "app.test" })).toBe("ok");
+  });
+
+  test.each([
+    [{}],
+    [{ origin: "null" }],
+    [{ origin: "not a url" }],
+    [{ origin: "https://evil.test" }],
+    [{ origin: "http://test.local.evil.test" }],
+    [{ origin: "http://test.local", "sec-fetch-site": "cross-site" }],
+    [{ origin: "http://test.local", "sec-fetch-site": "same-site" }],
+    [{ origin: "http://test.local", "sec-fetch-site": "none" }],
+  ])("refuses %j with 403 bad_origin", (headers) => {
+    expect(code(headers)).toBe("403 bad_origin");
+  });
+
+  test("x-forwarded-host wins over host", () => {
+    expect(code({ origin: "https://public.test", host: "internal:3000", "x-forwarded-host": "public.test" })).toBe("ok");
+    expect(code({ origin: "https://internal:3000", host: "internal:3000", "x-forwarded-host": "public.test" })).toBe(
+      "403 bad_origin"
+    );
   });
 });

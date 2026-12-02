@@ -10,7 +10,7 @@ import { ANALYTICS_ENABLED } from "@/lib/seo/site";
 
 export const metadata: Metadata = baseMetadata("en");
 
-// Root layout for English marketing pages and for /intake and /dashboard.
+// Root layout for English marketing pages and for the app pages (/intake, /demo, /dashboard, /login, /auth).
 // Locale-prefixed marketing pages (/zh, /ja, /ko) use src/app/[lang]/layout.tsx.
 export default function DefaultRootLayout({
   children,

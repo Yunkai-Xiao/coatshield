@@ -2,7 +2,7 @@
 // Same visible behaviour as the JSON store for the repo contract; no caps, no TTL, no files.
 import type { IntakeRecord, SalonConfig } from "@/lib/types";
 import { pickPolicyFields, type SalonPolicyUpdate } from "@/shared/schemas/salon";
-import type { IntakePatch, ReadScope, Repos } from "./types";
+import type { AccountRepo, IntakePatch, ReadScope, Repos, UserRecord } from "./types";
 
 interface MemorySandbox {
   intakes: IntakeRecord[];
@@ -91,6 +91,59 @@ export function createMemoryRepos(init: {
         sandbox.salon = { ...sandbox.salon, ...pickPolicyFields(patch) };
         return salonView(scope);
       },
+    },
+  };
+}
+
+/** Accounts in memory, for tests: the same semantics as the Postgres implementation. */
+export function createMemoryAccounts(): AccountRepo {
+  const users = new Map<string, UserRecord & { lastSignInAt: Date }>();
+  const sessions = new Map<
+    string,
+    { userId: string; createdAt: Date; lastSeenAt: Date; expiresAt: Date; seq: number }
+  >();
+  const limits = new Map<string, { windowStart: Date; count: number }>();
+  let seq = 0;
+
+  return {
+    async signIn({ user, sessionId, expiresAt, replaceSessionId, maxSessions, now }) {
+      users.set(user.id, { id: user.id, email: user.email, lastSignInAt: now });
+      if (replaceSessionId) sessions.delete(replaceSessionId);
+      seq += 1;
+      sessions.set(sessionId, { userId: user.id, createdAt: now, lastSeenAt: now, expiresAt, seq });
+      const mine = [...sessions.entries()].filter(([, s]) => s.userId === user.id);
+      for (const [id, s] of mine) if (s.expiresAt <= now) sessions.delete(id);
+      const live = mine
+        .filter(([id]) => sessions.has(id))
+        .sort(([, a], [, b]) => b.createdAt.getTime() - a.createdAt.getTime() || b.seq - a.seq);
+      for (const [id] of live.slice(maxSessions)) sessions.delete(id);
+      for (const [key, l] of limits) {
+        if (l.windowStart.getTime() < now.getTime() - 24 * 60 * 60 * 1000) limits.delete(key);
+      }
+    },
+    async findSessionUser(sessionId, now) {
+      const session = sessions.get(sessionId);
+      if (!session || session.expiresAt <= now) return null;
+      const user = users.get(session.userId);
+      return user ? { id: user.id, email: user.email } : null;
+    },
+    async touchSession(sessionId, now, minIntervalMs) {
+      const session = sessions.get(sessionId);
+      if (session && session.lastSeenAt.getTime() < now.getTime() - minIntervalMs) {
+        session.lastSeenAt = now;
+      }
+    },
+    async deleteSession(sessionId) {
+      sessions.delete(sessionId);
+    },
+    async hit(key, windowMs, now) {
+      const current = limits.get(key);
+      if (!current || current.windowStart.getTime() <= now.getTime() - windowMs) {
+        limits.set(key, { windowStart: now, count: 1 });
+        return 1;
+      }
+      current.count += 1;
+      return current.count;
     },
   };
 }

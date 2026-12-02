@@ -86,7 +86,7 @@ for (const { locale, ownerName } of CASES) {
     const newerId = (await newer.json()).intake.id as string;
 
     await link.click();
-    await expect(page).toHaveURL(new RegExp(`/dashboard\\?selected=${id}$`));
+    await expect(page).toHaveURL(new RegExp(`/demo\\?selected=${id}$`));
     await expect(page.locator(`#queue-item-${newerId}`)).toBeVisible();
     await expect(page.locator(`#queue-item-${id}`)).toBeVisible();
     await expect(page.locator("#prep-card-detail")).toContainText(ownerName);

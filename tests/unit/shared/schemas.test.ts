@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
+  ConfirmRequestSchema,
   CreateIntakeRequestSchema,
   IMAGE_LIMITS,
   imageDataUrl,
@@ -7,6 +8,7 @@ import {
   IsoDateSchema,
   PatchIntakeRequestSchema,
   SalonPolicyUpdateSchema,
+  SignInEmailRequestSchema,
 } from "@/shared/schemas";
 import { SMALL_JPEG, validIntakeBody } from "../../helpers/fixtures";
 
@@ -100,5 +102,43 @@ describe("IsoDateSchema", () => {
   test("rejects 2026-02-30 and accepts 2028-02-29", () => {
     expect(IsoDateSchema.safeParse("2026-02-30").success).toBe(false);
     expect(IsoDateSchema.safeParse("2028-02-29").success).toBe(true);
+  });
+});
+
+describe("auth schemas", () => {
+  test("email is trimmed and lower-cased", () => {
+    expect(SignInEmailRequestSchema.parse({ email: "  Groomer@Example.TEST " })).toEqual({
+      email: "groomer@example.test",
+    });
+  });
+
+  test.each([
+    [{ email: "not-an-email" }],
+    [{ email: "a@b" }],
+    [{ email: `${"a".repeat(250)}@example.test` }],
+    [{ email: "a@example.test", extra: 1 }],
+    [{ email: "a@example.test", next: "x".repeat(1025) }],
+    [{}],
+  ])("sign-in email refuses %j", (body) => {
+    expect(SignInEmailRequestSchema.safeParse(body).success).toBe(false);
+  });
+
+  test("sign-in email accepts a long next (safeNextPath decides)", () => {
+    expect(SignInEmailRequestSchema.safeParse({ email: "a@example.test", next: "/dashboard?" + "x".repeat(300) }).success).toBe(true);
+  });
+
+  test("confirm takes an email and a 6-digit code", () => {
+    expect(ConfirmRequestSchema.safeParse({ email: "a@example.test", code: "012345" }).success).toBe(true);
+  });
+
+  test.each([
+    [{ tokenHash: "ab".repeat(28) }],
+    [{ email: "a@example.test", code: "123456", tokenHash: "ab".repeat(28) }],
+    [{ email: "a@example.test", code: "12345" }],
+    [{ email: "a@example.test", code: "1234567" }],
+    [{ email: "a@example.test", code: "12a456" }],
+    [{ code: "123456" }],
+  ])("confirm refuses %j", (body) => {
+    expect(ConfirmRequestSchema.safeParse(body).success).toBe(false);
   });
 });

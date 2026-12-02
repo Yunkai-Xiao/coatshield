@@ -42,3 +42,38 @@ export interface Repos {
   intakes: IntakeRepo;
   salons: SalonRepo;
 }
+
+/** A signed-in person: the identity provider's user id and their lower-cased email. */
+export interface UserRecord {
+  id: string;
+  email: string;
+}
+
+export interface SignInInput {
+  user: UserRecord;
+  /** sha256(cookie token) in hex; never the token. */
+  sessionId: string;
+  expiresAt: Date;
+  /** The session this browser held before (deleted), or null. */
+  replaceSessionId: string | null;
+  /** The user keeps at most this many live sessions (the newest). */
+  maxSessions: number;
+  now: Date;
+}
+
+/** Accounts and sessions (Postgres only: the JSON demo store has no accounts). */
+export interface AccountRepo {
+  /**
+   * One transaction: upsert the user (email, last_sign_in_at), delete `replaceSessionId` if given,
+   * insert the session, delete this user's expired sessions and all but the `maxSessions` newest.
+   */
+  signIn(input: SignInInput): Promise<void>;
+  /** The session's user, or null when the id is unknown or `expires_at <= now`. */
+  findSessionUser(sessionId: string, now: Date): Promise<UserRecord | null>;
+  /** Sets last_seen_at = now only if it is older than `minIntervalMs` (most requests write nothing). */
+  touchSession(sessionId: string, now: Date, minIntervalMs: number): Promise<void>;
+  /** Idempotent. */
+  deleteSession(sessionId: string): Promise<void>;
+  /** Fixed window: resets the counter when the window has passed, then increments. Returns the count after this hit. */
+  hit(key: string, windowMs: number, now: Date): Promise<number>;
+}
