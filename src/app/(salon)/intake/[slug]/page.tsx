@@ -27,6 +27,7 @@ import {
 import { SignaturePad } from "@/components/SignaturePad";
 import { DemoBanner } from "@/components/DemoBanner";
 import { apiPaths } from "@/shared/api/paths";
+import { seniorClauseApplies } from "@/shared/intake-rules";
 import {
   COAT_PHOTO_OPTS,
   VACCINE_DOC_OPTS,
@@ -102,7 +103,8 @@ const NO_VACCINE_RECORD: VaccineRecord = {
   providerUsed: "demo",
 };
 
-function IntakeContent() {
+/** `fresh`: a restarted intake ("Submit another pet") starts at step 1 whatever `?step=` says. */
+function IntakeContent({ fresh, onRestart }: { fresh: boolean; onRestart: () => void }) {
   // The salon is decided by the server (single demo salon until Phase 4 tenancy), not by the URL slug.
   const searchParams = useSearchParams();
   const { locale, t } = useLocale();
@@ -110,7 +112,7 @@ function IntakeContent() {
 
   const initialStepParam = Number(searchParams.get("step"));
   const initialStep: 1 | 2 | 3 | 4 =
-    initialStepParam === 2 || initialStepParam === 3 || initialStepParam === 4
+    !fresh && (initialStepParam === 2 || initialStepParam === 3 || initialStepParam === 4)
       ? initialStepParam
       : 1;
 
@@ -172,6 +174,8 @@ function IntakeContent() {
   const [activeProvider, setActiveProvider] = useState<AIProviderMode>("demo");
   // Incremented on every photo choice (upload or sample) so slower, older work cannot overwrite it.
   const photoSelection = useRef(0);
+  // Fields the owner changed while a photo check was running: its result must not overwrite them.
+  const editedDuringCheck = useRef({ breed: false, weight: false });
   // Same idea for vaccine checks and coat checks: only the latest one may update the form.
   const vaccineSelection = useRef(0);
   const coatCheck = useRef(0);
@@ -196,7 +200,7 @@ function IntakeContent() {
 
   // The senior clause is part of the agreement whenever the pet is marked senior or is 9+ (A4):
   // the same condition shows the box, requires it and saves it.
-  const seniorApplies = isSenior || ageYears >= 9;
+  const seniorApplies = seniorClauseApplies({ isSenior, petAgeYears: ageYears });
   // When the clause newly appears, it must be ticked again (adjusting state during render).
   const [seniorAppliedBefore, setSeniorAppliedBefore] = useState(seniorApplies);
   if (seniorApplies !== seniorAppliedBefore) {
@@ -212,8 +216,14 @@ function IntakeContent() {
   };
 
   // Every step change clears the error so a message never shows up on an unrelated step.
+  // Leaving step 4 unmounts the signature pad, so the signature goes with it: a pad that looks empty
+  // never submits an earlier signature (e.g. after the owner went back and changed the pet).
   const goToStep = (next: 1 | 2 | 3 | 4) => {
     setErrorMsg(null);
+    if (step === 4 && next !== 4) {
+      setSignatureDataUrl("");
+      setSignedTimestamp("");
+    }
     setStep(next);
   };
 
@@ -284,6 +294,7 @@ function IntakeContent() {
   }, []);
 
   const chooseBreed = (id: string) => {
+    editedDuringCheck.current = { breed: true, weight: true };
     const next = BREED_OPTIONS.find((b) => b.id === id);
     setBreedId(id);
     if (next) setWeightLbs(next.defaultWeightLbs);
@@ -328,6 +339,7 @@ function IntakeContent() {
     setAiPrimaryBreedId(null);
     setBreedConfidence(null);
     invalidateAssessment();
+    editedDuringCheck.current = { breed: false, weight: false };
     setDetectingBreed(true);
 
     try {
@@ -350,12 +362,13 @@ function IntakeContent() {
       });
       if (!isCurrent()) return;
       if (detection.petFound) {
-        setBreedId(detection.primaryBreedId);
+        // A breed or weight the owner entered meanwhile wins; the result stays a suggestion.
+        if (!editedDuringCheck.current.breed) setBreedId(detection.primaryBreedId);
         setAiPrimaryBreedId(detection.primaryBreedId);
-        setWeightLbs(detection.estimatedWeightLbs);
+        if (!editedDuringCheck.current.weight) setWeightLbs(detection.estimatedWeightLbs);
         setAiCandidateIds(detection.candidateBreedIds);
         setPetCropUrl(detection.petCropDataUrl || null);
-        setBreedConfidence(Math.round(detection.confidence * 100));
+        setBreedConfidence(detection.confidence === null ? null : Math.round(detection.confidence * 100));
         setNoPetWarning(false);
       } else {
         setNoPetWarning(true);
@@ -596,10 +609,8 @@ function IntakeContent() {
               <button
                 type="button"
                 className="btn btn-quiet"
-                onClick={() => {
-                  setSubmittedId(null);
-                  goToStep(1);
-                }}
+                id="success-submit-another"
+                onClick={onRestart}
               >
                 {s.submitAnother}
               </button>
@@ -825,6 +836,7 @@ function IntakeContent() {
                     className="input"
                     value={weightLbs}
                     onChange={(e) => {
+                      editedDuringCheck.current.weight = true;
                       setWeightLbs(Number(e.target.value));
                       invalidateAssessment();
                     }}
@@ -1152,8 +1164,11 @@ function IntakeContent() {
                   <div className="stack-1">
                     <div className="vaccine-head">
                       <strong>{vaccine.clinicName}</strong>
+                      {/* The badge states the record's status; "Verified" only when no date runs out soon. */}
                       {vaccine.providerUsed === "demo" ? (
                         <span className="badge badge-amber">{t.demo.sampleBadgeShort}</span>
+                      ) : vaccine.status === "expiring_soon" ? (
+                        <span className="badge badge-amber">{t.dashboard.vaxExpiring}</span>
                       ) : (
                         <span className="badge badge-sage">
                           <CheckCircle2 size={12} aria-hidden="true" />
@@ -1375,9 +1390,19 @@ function IntakeContent() {
 }
 
 export default function IntakePage() {
+  // "Submit another pet" remounts the form, so nothing from the last pet (consent ticks, signature,
+  // vaccine record, owner details) can carry over into the next one.
+  const [run, setRun] = useState(0);
   return (
     <Suspense fallback={<div className="intake-shell" />}>
-      <IntakeContent />
+      <IntakeContent
+        key={run}
+        fresh={run > 0}
+        onRestart={() => {
+          setRun((r) => r + 1);
+          window.scrollTo(0, 0);
+        }}
+      />
     </Suspense>
   );
 }

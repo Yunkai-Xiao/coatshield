@@ -50,7 +50,7 @@ const VIEWPORTS = [
   ["mobile", { width: 390, height: 844 }],
 ];
 
-const MAX_TILES = 8;
+const MAX_TILES = 12;
 
 // Runs in the page. Returns a list of human-readable problems.
 function layoutChecks(isMobile) {
@@ -156,18 +156,25 @@ try {
       report.push(`## ${name} (${route}) @ ${vpName} ${viewport.width}px`, "");
       report.push(...(problems.length ? problems.map((p) => (p.startsWith("  ") ? `  - ${p.trim()}` : `- ${p}`)) : ["- ok"]), "");
 
+      // Tiles from the top; past MAX_TILES the last tile is always the bottom of the page (footer,
+      // closing actions) and the report names the stretch that was skipped.
       const height = await page.evaluate(() => document.documentElement.scrollHeight);
-      const tiles = Math.min(MAX_TILES, Math.ceil(height / viewport.height));
-      for (let i = 0; i < tiles; i++) {
+      const needed = Math.ceil(height / viewport.height);
+      const tops = Array.from({ length: Math.min(MAX_TILES, needed) }, (_, i) => i * viewport.height);
+      if (needed > MAX_TILES) {
+        tops[tops.length - 1] = Math.max(0, height - viewport.height);
+        const from = (MAX_TILES - 1) * viewport.height;
+        report.push(`  (screenshots skip ${from}-${tops[tops.length - 1]}px of ${height}px; open the page to see it)`, "");
+      }
+      for (const [i, y] of tops.entries()) {
         const file = path.join(outDir, `${name}-${vpName}-${String(i + 1).padStart(2, "0")}.png`);
-        const y = i * viewport.height;
         await page.screenshot({
           path: file,
           fullPage: true,
           clip: { x: 0, y, width: viewport.width, height: Math.min(viewport.height, height - y) },
         });
       }
-      console.log(`${name} @ ${vpName}: ${tiles} tile(s), ${problems.length ? problems.length + " problem(s)" : "ok"}`);
+      console.log(`${name} @ ${vpName}: ${tops.length} tile(s), ${problems.length ? problems.length + " problem(s)" : "ok"}`);
     }
     await context.close();
   }

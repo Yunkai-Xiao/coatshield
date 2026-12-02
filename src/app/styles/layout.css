@@ -158,8 +158,10 @@
     align-items: stretch;
   }
 
+  /* Stacked in DOM order, so the visual order and the focus order agree (never column-reverse);
+     the primary action is last, at the bottom, within thumb reach. */
   .action-row {
-    flex-direction: column-reverse;
+    flex-direction: column;
     align-items: stretch;
   }
 
@@ -481,9 +483,15 @@
 }
 
 @media (pointer: coarse) {
-  .footer-col a {
+  .footer-col a,
+  .not-found-langs a {
     min-height: var(--tap);
   }
+}
+
+.not-found-langs a {
+  display: inline-flex;
+  align-items: center;
 }
 
 /* ---- Salon shell (intake) ---- */
@@ -509,6 +517,10 @@
   flex-direction: column;
   gap: var(--space-5);
   padding-block: var(--space-16);
+}
+
+/* Without the site header and footer around it, the 404 sits in the middle of the screen. */
+.not-found-standalone {
   min-height: 80vh;
   justify-content: center;
 }
@@ -536,5 +548,22 @@
 
   body {
     background: #ffffff;
+  }
+
+  /* A "Print" button that prints one region (the desk's signed agreement) sets html.print-isolate
+     until afterprint: everything else on the page stays off paper, including other owners' cards. */
+  html.print-isolate body * {
+    visibility: hidden;
+  }
+
+  html.print-isolate .print-region,
+  html.print-isolate .print-region * {
+    visibility: visible;
+  }
+
+  html.print-isolate .print-region {
+    position: absolute;
+    inset: 0 0 auto 0;
+    border: none;
   }
 }

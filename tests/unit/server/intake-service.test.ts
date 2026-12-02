@@ -117,7 +117,11 @@ describe("intake service: create", () => {
     const { service } = setup({ assessment: { mattingRisk: "high" } });
     const senior = await service.create(
       fakeSession(null),
-      input({ temperament: { ...(validIntakeBody().temperament as object), isSenior: true } })
+      input({
+        temperament: { ...(validIntakeBody().temperament as object), isSenior: true },
+        // A senior pet's intake carries the senior clause (the schema requires it).
+        waiver: { ...(validIntakeBody().waiver as object), acceptedSeniorClause: true },
+      })
     );
     expect(senior.status).toBe("quiet_slot");
     expect((await service.create(fakeSession(null), input())).status).toBe("call_needed");

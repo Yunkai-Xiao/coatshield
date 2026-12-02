@@ -150,16 +150,6 @@
   font-size: var(--text-ui);
 }
 
-.signature-img {
-  align-self: flex-start;
-  height: 58px;
-  width: auto;
-  padding: var(--space-1);
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border-hairline);
-  background: var(--bg-surface);
-}
-
 /* The regenerated signed agreement, shown under "View signed agreement". */
 .signed-doc {
   padding: var(--space-4);

@@ -237,9 +237,17 @@
   box-shadow: var(--shadow-control);
 }
 
+/* Touch screens: every control and inline link list is a 44px target (checklist rule 20). */
 @media (pointer: coarse) {
   .segmented button {
-    min-height: 40px;
+    min-height: var(--tap);
+  }
+
+  .notice-links a,
+  .breadcrumb a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--tap);
   }
 }
 
@@ -794,6 +802,20 @@
 .breadcrumb a:hover {
   color: var(--ink-primary);
   text-decoration: underline;
+}
+
+/* A captured signature (intake receipt, desk): scaled down, never stretched. */
+.signature-img {
+  align-self: flex-start;
+  width: auto;
+  height: auto;
+  max-width: min(260px, 100%);
+  max-height: 96px;
+  object-fit: contain;
+  padding: var(--space-1);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-surface);
 }
 
 .page-loading {

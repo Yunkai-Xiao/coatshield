@@ -137,7 +137,7 @@ One name per destination, everywhere (nav, buttons, footer, 404). Page `h1`s may
 | Marketing page (home) | `.container`; sections separated by `--section-y` and a hairline | h2 + lead, then content | hero: "Try the intake demo"; closing `.cta-band` repeats it | one column; hero buttons full width, stacked |
 | Tool page (waiver generator) | `.container`; tool = 380px form panel + paper | h1 `.page-title`, subtitle `.measure` | Copy policy text | form, then paper |
 | Template page | `.container-narrow`, every block shares one left edge | breadcrumb, h1, lead, template, FAQ, `.cta-band`, related | Copy template (quiet control), generator in the band | band buttons `.btn-block` |
-| Intake step | `.container-narrow`, salon shell, no footer | demo notice, h1, stepper, one `.panel` | the step's Continue / Sign & send, bottom right | action row stacks, primary first |
+| Intake step | `.container-narrow`, salon shell, no footer | demo notice, h1, stepper, one `.panel` | the step's Continue / Sign & send, bottom right | action row stacks in DOM order (Back, then the primary at the bottom); never `column-reverse`, which splits visual and focus order |
 | Groomer desk | `.container`; queue 340px + detail | title + tabs, chips + summary row | Approve standard slot | queue, then detail; selecting scrolls to it |
 | Auth card | `.container-auth`, one `.panel` | h1 `.page-title`, sentence, form | one per state | same |
 | 404 | `.container-auth`, centered | brand, h1, sentence, buttons, language links | Back to the overview | same |

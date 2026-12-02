@@ -54,7 +54,6 @@
 
   --font-display: var(--font-cormorant), Georgia, serif;
   --font-sans: var(--font-jakarta), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  /* Alias kept until every rule uses --font-display (removed in plan step 17). */
 
   /* Spacing (4px base) */
   --space-1: 4px;

@@ -45,6 +45,8 @@ export function SignaturePad({ onChange, defaultTypedName = "" }: SignaturePadPr
   const s = t.intake;
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const drawing = useRef(false);
+  // Whether the canvas holds a drawn mark: a tap without movement is not a signature.
+  const stroked = useRef(false);
   const [mode, setMode] = useState<"draw" | "type">("draw");
   const [hasStroke, setHasStroke] = useState(false);
   const [typedSig, setTypedSig] = useState("");
@@ -91,6 +93,7 @@ export function SignaturePad({ onChange, defaultTypedName = "" }: SignaturePadPr
     const pt = getPoint(e);
     ctx.lineTo(pt.x, pt.y);
     ctx.stroke();
+    stroked.current = true;
     if (!hasStroke) setHasStroke(true);
   };
 
@@ -98,7 +101,7 @@ export function SignaturePad({ onChange, defaultTypedName = "" }: SignaturePadPr
     if (!drawing.current) return;
     drawing.current = false;
     const canvas = canvasRef.current;
-    if (canvas) {
+    if (canvas && stroked.current) {
       onChange(canvas.toDataURL("image/png"));
     }
   };
@@ -110,6 +113,7 @@ export function SignaturePad({ onChange, defaultTypedName = "" }: SignaturePadPr
       if (canvas && ctx) {
         ctx.clearRect(0, 0, canvas.width, canvas.height);
       }
+      stroked.current = false;
       setHasStroke(false);
       onChange("");
     } else {
@@ -126,6 +130,7 @@ export function SignaturePad({ onChange, defaultTypedName = "" }: SignaturePadPr
       setTypedSig(initial);
       onChange(renderTypedSignatureToDataUrl(initial));
     } else {
+      stroked.current = false;
       setHasStroke(false);
       onChange("");
     }

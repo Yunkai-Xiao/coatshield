@@ -458,7 +458,11 @@ Return ONLY strict JSON:
       primaryBreedId: llmRes.data.primaryBreedId,
       candidateBreedIds: validCandidates.slice(0, 3),
       estimatedWeightLbs: llmRes.data.estimatedWeightLbs,
-      confidence: llmRes.data.confidence ?? 0.92,
+      // Passed on only when the model gave a value in range; never a made-up default.
+      confidence:
+        typeof llmRes.data.confidence === "number" && llmRes.data.confidence >= 0 && llmRes.data.confidence <= 1
+          ? llmRes.data.confidence
+          : undefined,
     };
   }
 

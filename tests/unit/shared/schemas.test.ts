@@ -38,8 +38,20 @@ describe("CreateIntakeRequestSchema", () => {
       "acceptedMattingClause: false",
       { waiver: { ...(validIntakeBody().waiver as object), acceptedMattingClause: false } },
     ],
+    // The senior clause (A4): a pet marked senior, or 9+, cannot be sent without it.
+    ["a 9-year-old without the senior clause", { petAgeYears: 9 }],
+    [
+      "a young pet marked senior without the senior clause",
+      { temperament: { ...(validIntakeBody().temperament as object), isSenior: true } },
+    ],
   ])("rejects %s", (_name, overrides) => {
     expect(CreateIntakeRequestSchema.safeParse(validIntakeBody(overrides)).success).toBe(false);
+  });
+
+  test("accepts a 10-year-old with the senior clause, and a young pet without it", () => {
+    const waiver = { ...(validIntakeBody().waiver as object), acceptedSeniorClause: true };
+    expect(CreateIntakeRequestSchema.safeParse(validIntakeBody({ petAgeYears: 10, waiver })).success).toBe(true);
+    expect(CreateIntakeRequestSchema.safeParse(validIntakeBody({ petAgeYears: 8 })).success).toBe(true);
   });
 });
 

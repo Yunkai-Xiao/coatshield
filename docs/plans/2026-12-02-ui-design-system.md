@@ -415,7 +415,34 @@ Run `npm run lint` and `npm run typecheck` after every step. Steps 2–17 each e
 
 ## Review log
 
-_Filled in by the implementer after independent review._
+### Round 1 (2026-12-02): Codex REQUEST_CHANGES, Antigravity REQUEST_CHANGES
+
+Reports: `.reviews/claude-ui-design-review-010bf3/round-1/{codex,agy}.md`. Both reviewers opened the 191 screenshot tiles; the automatic checks reported 0 problems. Every finding was checked in the code before acting.
+
+| # | Finding (who) | Verified | Decision |
+| :-- | :-- | :-- | :-- |
+| R1 | "Submit another pet" keeps consent ticks, signature, vaccine and owner details (Codex P1, Antigravity P1) | Yes: the handler only cleared the id and the step | **Fix.** The page remounts `IntakeContent` with a new key (`fresh` ignores `?step=`). e2e: second pet has no ticks, no signature, empty owner name, and cannot be sent without signing. |
+| R2 | Leaving step 4 keeps a hidden signature while the remounted pad looks empty (Antigravity P1) | Yes | **Fix.** `goToStep` clears the signature and timestamp when leaving step 4. |
+| R3 | A tap on the empty pad counts as a signature (Codex P1) | Yes: pointer-up always serialised the canvas | **Fix.** `SignaturePad` emits only after a real stroke (`stroked` ref; reset on clear and mode switch). e2e: tap, no badge, `errSignature`, no POST. |
+| R4 | Printing one agreement prints the whole desk, including other owners' names (Codex P1) | Yes | **Fix.** "Print" sets `html.print-isolate` until `afterprint`; print CSS shows only `.print-region` (the signed-waiver section). Checked under print media: queue and header hidden, section visible. |
+| R5 | Intake shows "Verified" for a live record that runs out soon; past dates map to `expiring_soon` (Codex P1) | Partly: the badge ignored `status` (new in this branch); the date mapping is older | **Fix** the badge (amber "Expiring soon" unless `status` is `verified`). **Defer** an `expired` status: it changes `VaccineRecord`, the schema, storage and the desk. Follow-up F1. |
+| R6 | Stored vaccine record is not bound to a server verification (Codex P1) | Yes, pre-existing server design, not touched by this branch | **Defer** to F1 (server-issued verification id referenced at submission). |
+| R7 | Desk's signed copy can omit the double-coat clause the owner saw (Codex P1) | Yes: intake used the breed catalog, desk the coat assessment | **Fix.** The desk looks up the catalog entry by `petBreed` (its English label), as the intake does. Storing the exact accepted text stays A2 (deferred). |
+| R8 | Settings tell salons to publish a link that only works in this browser's demo (Codex P1) | Yes | **Fix.** `dashboard.shareLinkBody` in four languages says it is a demo preview kept in this browser, and where the link goes once salon accounts open. |
+| R9 | API accepts a senior / 9+ pet without senior consent (Codex P2) | Yes | **Fix.** One rule, `seniorClauseApplies` in `src/shared/intake-rules.ts` (no zod, so the intake does not ship the validator), used by the schema (`superRefine`), the intake and the desk. Unit tests: 9-year-old and young-but-senior rejected without it; 10-year-old with it and 8-year-old without it accepted. |
+| R10 | An invented 92% photo confidence (Codex P2) | Yes, client `\|\| 0.92` and server `?? 0.92` | **Fix.** Confidence is passed on only when it is a number in 0..1 (a valid 0 is kept); otherwise null/undefined and no percentage is shown. |
+| R11 | A late photo result overwrites a breed or weight the owner entered (Codex P2) | Yes | **Fix.** `editedDuringCheck` ref: the result sets breed/weight only if the owner did not change them while it ran; it stays a suggestion. |
+| R12 | "Quiet / senior" filter drops cards given a quiet slot (Codex P2) | Yes | **Fix.** The filter includes `status === "quiet_slot"`. The summary keeps counting pets that *need* one (its label says so). |
+| R13 | Mobile `column-reverse` makes focus order differ from visual order (Codex P2) | Yes | **Fix.** Action rows stack in DOM order (`column`); design-system page pattern updated. |
+| R14 | Demo-tour links on the intake break rule 16 (Codex P2) | Yes, but the plan made this exception deliberately (A3): in the demo the intake is only reached from GroomShield and the links leave with the demo | **Reject** removal. **Fix** the related Antigravity P2: "About GroomShield" now follows the page language (`localizedPath`). |
+| R15 | The screenshot tool stops at 8 tiles and misses the page bottom (Codex P2) | Yes | **Fix.** Up to 12 tiles; past that the last tile is always the page bottom and `checks.md` names the skipped stretch. |
+| R16 | Touch targets under 44px: segmented control, 404 language links, notice links, breadcrumb (Codex P3, Antigravity P2) | Yes | **Fix.** `min-height: var(--tap)` under `(pointer: coarse)`. |
+| R17 | Two `.signature-img` rules combine into a squashed signature (Antigravity P2) | Yes | **Fix.** One rule in `components.css` with `max-width`/`max-height` and `object-fit: contain`. |
+| R18 | Translated desk blocks lack `lang` (Antigravity P3) | Yes | **Fix.** `lang={HTML_LANG[cardLang]}` on the summary, next step, preset title, owner notes and signed agreement. |
+| R19 | `notFound()` inside the default layout shows a second brand mark and language bar (Antigravity P3) | Yes | **Fix.** `NotFoundBody standalone={false}` there; the standalone version keeps both. |
+| R20 | Dead `.sample-strip` / `.sample-chip` CSS and two stale comments (Antigravity P3) | Yes | **Fix.** Deleted / corrected. |
+
+Follow-ups (not this branch): **A2** store the accepted agreement text and version with the intake; **F1** vaccine integrity: an `expired` status, and a server-issued verification result referenced at submission.
 
 ## Deviations
 

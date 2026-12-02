@@ -16,9 +16,12 @@ import {
 import { useLocale } from "@/components/LocaleProvider";
 import { DemoBanner } from "@/components/DemoBanner";
 import { apiPaths } from "@/shared/api/paths";
+import { seniorClauseApplies } from "@/shared/intake-rules";
 import { fmt, LOCALE_FULL_NAMES, LOCALE_LABELS, STYLE_PRESET_LABELS, UI } from "@/lib/i18n";
 import { generateSalonWaiverDocument } from "@/lib/waiver-template";
+import { BREED_OPTIONS } from "@/lib/breeds";
 import { absoluteUrl } from "@/lib/seo/site";
+import { HTML_LANG } from "@/lib/seo/locales";
 import { IntakeRecord, IntakeStatus, Locale, MattingRisk, SalonConfig } from "@/lib/types";
 
 const LOCALES: Locale[] = ["en", "zh", "ja", "ko"];
@@ -127,7 +130,8 @@ function DashboardContent() {
       if (filter === "high_mat") {
         return item.assessment.mattingRisk === "high" || item.assessment.mattingRisk === "moderate";
       }
-      if (filter === "quiet") return needsQuietSlot(item);
+      // Pets that need a quiet slot, and pets already given one.
+      if (filter === "quiet") return needsQuietSlot(item) || item.status === "quiet_slot";
       if (filter === "pending") {
         return item.status === "pending" || item.status === "call_needed";
       }
@@ -630,9 +634,11 @@ function PrepCardDetail({
               </div>
             )}
           </dl>
-          <p className="text-ui text-secondary">{assessment.summary[cardLang]}</p>
+          <p className="text-ui text-secondary" lang={HTML_LANG[cardLang]}>
+            {assessment.summary[cardLang]}
+          </p>
           <p className="text-ui">
-            <strong>{d.nextStep}</strong> {assessment.groomerActionNote[cardLang]}
+            <strong>{d.nextStep}</strong> <span lang={HTML_LANG[cardLang]}>{assessment.groomerActionNote[cardLang]}</span>
           </p>
         </section>
 
@@ -640,7 +646,9 @@ function PrepCardDetail({
           <h3 className="block-title" id="block-style">
             {d.styleCard}
           </h3>
-          <p className="text-ui text-strong">{STYLE_PRESET_LABELS[styleSpec.preset][cardLang].title}</p>
+          <p className="text-ui text-strong" lang={HTML_LANG[cardLang]}>
+            {STYLE_PRESET_LABELS[styleSpec.preset][cardLang].title}
+          </p>
           <dl className="meta-grid">
             <div>
               <dt>{d.styleBody}</dt>
@@ -662,7 +670,9 @@ function PrepCardDetail({
           {styleSpec.translatedNotes[cardLang] && (
             <figure className="stack-1">
               <figcaption className="text-sm text-muted">{d.ownerNotes}</figcaption>
-              <blockquote className="desk-quote">{styleSpec.translatedNotes[cardLang]}</blockquote>
+              <blockquote className="desk-quote" lang={HTML_LANG[cardLang]}>
+                {styleSpec.translatedNotes[cardLang]}
+              </blockquote>
             </figure>
           )}
         </section>
@@ -726,7 +736,8 @@ function PrepCardDetail({
           )}
         </section>
 
-        <section className="panel-muted stack-4 detail-wide" aria-labelledby="block-waiver">
+        {/* "Print" prints only this section (html.print-isolate in layout.css): never the queue. */}
+        <section className="panel-muted stack-4 detail-wide print-region" aria-labelledby="block-waiver">
           <h3 className="block-title" id="block-waiver">
             {d.signedWaiverProof}
           </h3>
@@ -773,6 +784,9 @@ function PrepCardDetail({
               className="btn btn-quiet btn-sm"
               onClick={() => {
                 setShowSignedWaiverDoc(true);
+                const root = document.documentElement;
+                root.classList.add("print-isolate");
+                window.addEventListener("afterprint", () => root.classList.remove("print-isolate"), { once: true });
                 setTimeout(() => window.print(), 100);
               }}
             >
@@ -781,7 +795,7 @@ function PrepCardDetail({
             </button>
           </div>
           {showSignedWaiverDoc && (
-            <pre className="signed-doc" id="signed-waiver-doc">
+            <pre className="signed-doc" id="signed-waiver-doc" lang={HTML_LANG[cardLang]}>
               {generateSalonWaiverDocument({
                 locale: cardLang,
                 salonName: salon?.name || "Kumo Pet Atelier",
@@ -790,9 +804,12 @@ function PrepCardDetail({
                 noShowFee: fmt(UI[cardLang].intake.noShowFeeValue, { percent: salon?.noShowFeePercent ?? 100 }),
                 dematFee: salon?.dematRatePer15Min ?? 20,
                 threeStrike: salon?.threeStrikeMattingRule ?? true,
-                // Same rule as the intake (A4): senior flag or 9+.
-                seniorClause: temperament.isSenior || card.petAgeYears >= 9,
-                doubleCoat: assessment.coatType === "double_coat",
+                // Same rule as the intake and the API (A4).
+                seniorClause: seniorClauseApplies({ isSenior: temperament.isSenior, petAgeYears: card.petAgeYears }),
+                // Same rule as the intake: the breed catalog decides (petBreed is its English label).
+                doubleCoat:
+                  (BREED_OPTIONS.find((b) => b.label.en === card.petBreed)?.coatGroup ?? assessment.coatType) ===
+                  "double_coat",
                 latePickup: true,
                 petName: card.petName,
                 petBreed: card.petBreed,
