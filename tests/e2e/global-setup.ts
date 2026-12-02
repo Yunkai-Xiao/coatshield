@@ -35,6 +35,8 @@ function serverEnv(dataDir: string): NodeJS.ProcessEnv {
     ANTHROPIC_MODEL: "",
     // The browser suite runs on the JSON demo store, even if .env.local sets a database.
     DATABASE_URL: "",
+    // Analytics stays off (ANALYTICS_ENABLED), even if the shell or .env.local sets VERCEL_ENV.
+    VERCEL_ENV: "",
     COATSHIELD_DATA_DIR: dataDir,
     NEXT_TELEMETRY_DISABLED: "1",
   };
@@ -116,7 +118,12 @@ export default async function globalSetup(config: FullConfig): Promise<() => Pro
 
   // CI builds in its own step. Locally build first; E2E_SKIP_BUILD=1 reuses .next.
   if (!process.env.CI && process.env.E2E_SKIP_BUILD !== "1") {
-    const build = spawnSync(process.execPath, [NEXT_BIN, "build"], { cwd: ROOT, stdio: "inherit" });
+    // Analytics is decided at build time: build with VERCEL_ENV empty so it is never rendered.
+    const build = spawnSync(process.execPath, [NEXT_BIN, "build"], {
+      cwd: ROOT,
+      stdio: "inherit",
+      env: { ...process.env, VERCEL_ENV: "" },
+    });
     if (build.status !== 0) throw new Error(`next build failed (exit ${build.status})`);
   }
 

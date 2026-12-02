@@ -30,8 +30,12 @@ const nextConfig: NextConfig = {
   },
   // Private and API routes carry noindex as a header too (robots.txt does not block them,
   // so crawlers can see it).
+  // Every response sets Referrer-Policy: strict-origin, so no request (including the analytics
+  // scripts and beacons, and `document.referrer` on the next page) carries a path or query
+  // string such as /dashboard?selected=<intake id>; only the origin is sent.
   async headers() {
     return [
+      { source: "/:path*", headers: [{ key: "Referrer-Policy", value: "strict-origin" }] },
       { source: "/api/:path*", headers: NOINDEX_HEADER },
       { source: "/dashboard", headers: NOINDEX_HEADER },
       { source: "/intake/:path*", headers: NOINDEX_HEADER },

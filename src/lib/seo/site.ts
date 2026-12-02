@@ -20,6 +20,14 @@ export const SITE_URL = resolveSiteUrl();
 export const IS_INDEXABLE_DEPLOYMENT =
   !process.env.VERCEL_ENV || process.env.VERCEL_ENV === "production";
 
+/**
+ * True only on Vercel production and preview deployments: renders Vercel Web Analytics and
+ * Speed Insights (src/components/VercelInsights.tsx). False locally, in CI, in the browser tests
+ * and under `vercel dev`, so no analytics script is requested there. Evaluated at build time.
+ */
+export const ANALYTICS_ENABLED =
+  process.env.VERCEL_ENV === "production" || process.env.VERCEL_ENV === "preview";
+
 /** `"/"` → SITE_URL; any other path is appended as-is. */
 export function absoluteUrl(path: string): string {
   return path === "/" ? SITE_URL : `${SITE_URL}${path}`;

@@ -6,6 +6,8 @@ import { fontClassName } from "@/lib/fonts";
 import { LocaleProvider } from "@/components/LocaleProvider";
 import { Navbar } from "@/components/Navbar";
 import { SiteFooter } from "@/components/SiteFooter";
+import { VercelInsights } from "@/components/VercelInsights";
+import { ANALYTICS_ENABLED } from "@/lib/seo/site";
 import { HTML_LANG, isPrefixedLocale, PREFIXED_LOCALES } from "@/lib/seo/locales";
 
 // Root layout for the locale-prefixed marketing pages: /zh, /ja, /ko and their subpages.
@@ -33,6 +35,7 @@ export default async function LangRootLayout({ children, params }: LayoutProps<"
           <main>{children}</main>
           <SiteFooter locale={lang} />
         </LocaleProvider>
+        {ANALYTICS_ENABLED && <VercelInsights />}
       </body>
     </html>
   );

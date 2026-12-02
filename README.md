@@ -50,6 +50,14 @@ The public intake and Groomer Desk are a sandboxed demo ([plan](./docs/plans/202
 
 Plan: [`docs/plans/2026-12-01-seo-aeo-phase-1.md`](./docs/plans/2026-12-01-seo-aeo-phase-1.md). Optional env vars (see `.env.example`): `NEXT_PUBLIC_SITE_URL` (canonical origin; falls back to Vercel's production URL), `GOOGLE_SITE_VERIFICATION`, `BING_SITE_VERIFICATION`. Preview deployments are `noindex` and disallow all crawlers. Marketing copy lives in `src/content/` (zh / ja / ko need a native-speaker review: see `REVIEW_STATUS`).
 
+## Analytics
+
+Vercel Web Analytics and Speed Insights (free Hobby tier), both enabled in the Vercel dashboard. Plan: [`docs/plans/2026-12-02-vercel-analytics.md`](./docs/plans/2026-12-02-vercel-analytics.md).
+
+- They run only on Vercel production and preview deployments: `ANALYTICS_ENABLED` in `src/lib/seo/site.ts` is decided at build time from `VERCEL_ENV`. Locally, in CI and in the browser tests no analytics script is requested.
+- `src/lib/analytics.ts` filters every event in the browser before it is sent. `/dashboard`, `/intake/*` and `/api/*` are never reported, and query strings and fragments are removed from every other URL.
+- No custom events. This code sets no cookies.
+
 ## Switching From Demo Mode to Live Vision AI
 
 CoatShield works out of the box in **Demo Mode** (`AI_PROVIDER=demo`). To enable live multimodal vision analysis, copy `.env.example` to `.env.local` (or set Environment Variables in Vercel) for any supported provider:
@@ -138,7 +146,7 @@ npm run dev
 
 1. **Today:** production ([https://coatshield.vercel.app](https://coatshield.vercel.app)) is deployed by hand from a clean checkout of `main` with `npx vercel --prod`. Run `npm run check` and `npm run test:e2e` first.
 2. **Owner action, not automated:** connect the Vercel project to the GitHub repository (Vercel → project → Settings → Git, production branch `main`). After that every branch push gets a preview URL and a merge to `main` deploys production; the manual command is then only a fallback.
-3. **Previews:** `noindex` (`VERCEL_ENV=preview`), demo mode (do not add AI keys to the Preview environment), their own `/tmp` data. `COATSHIELD_DATA_DIR` must stay unset on Vercel.
+3. **Previews:** `noindex` (`VERCEL_ENV=preview`), demo mode (do not add AI keys to the Preview environment), their own `/tmp` data. `COATSHIELD_DATA_DIR` must stay unset on Vercel. Previews report to the Preview environment of Web Analytics and Speed Insights.
 4. **Gates:** CI runs both `check` and `e2e` on every pull request (including forks) and on every push to `main`; pushes to other branches run nothing until a pull request is open. Neither job has a skip condition, so a required check can never pass by being skipped. Owner action: require both checks on `main` once each has passed once.
 5. **Node:** CI and local development use Node 24 (`.nvmrc`); the Vercel project runs Node 26.x; there is deliberately no `engines` field.
 6. **Rolling back:** redeploy the previous commit, or promote the previous deployment in the Vercel dashboard. On the JSON store, demo data is instance-local and is lost on every deploy either way. On Postgres, roll back code only: migrations are forward-only and every one must work with the previous deploy.

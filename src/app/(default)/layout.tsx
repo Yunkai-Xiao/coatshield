@@ -5,6 +5,8 @@ import { fontClassName } from "@/lib/fonts";
 import { LocaleProvider } from "@/components/LocaleProvider";
 import { Navbar } from "@/components/Navbar";
 import { SiteFooter } from "@/components/SiteFooter";
+import { VercelInsights } from "@/components/VercelInsights";
+import { ANALYTICS_ENABLED } from "@/lib/seo/site";
 
 export const metadata: Metadata = baseMetadata("en");
 
@@ -23,6 +25,7 @@ export default function DefaultRootLayout({
           <main>{children}</main>
           <SiteFooter locale="en" />
         </LocaleProvider>
+        {ANALYTICS_ENABLED && <VercelInsights />}
       </body>
     </html>
   );
