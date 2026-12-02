@@ -1,6 +1,6 @@
 # Phase 3: Database and file storage
 
-- Status: 3a implemented (2026-12-01; two independent review rounds, see Review log; real-Postgres checks pending CI). 3b outlined below.
+- Status: 3a merged (PRs #3 and #4, 2026-12-02; CI ran all 430 tests on `postgres:17`). Production database region changed to West US (Oregon), see Owner decision 2. 3b outlined below.
 - Date: 2026-12-01
 - Task: Roadmap Phase 3. Make Postgres (Supabase, behind our own server layer) a second implementation of the existing repo interfaces, with migrations in the repo and a real database in CI; then move photos, vaccine documents and signatures into a private storage bucket behind signed URLs. No salon logins yet: the public demo keeps its per-visitor sandbox.
 
@@ -356,7 +356,7 @@ Nothing below is done by the implementer or the orchestrator. Do not paste any v
 **For 3a**
 
 1. Decide Open questions 1 to 5 (defaults apply if no answer).
-2. Create a Supabase project: name `coatshield-prod`, region **Canada (Central)**, a generated database password kept in your password manager. Note the Postgres major version shown in Project Settings → Infrastructure; if it is not 17, tell the implementer (CI should match).
+2. Create a Supabase project: name `coatshield-prod`, region **Canada (Central)** (done 2026-12-02 in **West US (Oregon)** instead; see Owner decision 2), a generated database password kept in your password manager. Note the Postgres major version shown in Project Settings → Infrastructure; if it is not 17, tell the implementer (CI should match).
 3. In Supabase → Project Settings → Data API: confirm "Exposed schemas" does **not** contain `app` (leave the default). Never add it.
 4. In Supabase → Connect, copy two connection strings (with the password filled in):
    - **Transaction pooler** (port 6543) → Vercel → Project → Settings → Environment Variables → `DATABASE_URL`, environment **Production** only, marked Sensitive. Do not add it yet; see step 7.
@@ -390,7 +390,7 @@ Nothing below is done by the implementer or the orchestrator. Do not paste any v
 | # | Question | Decision |
 | :- | :--- | :--- |
 | 1 | Provider | **Supabase** (Postgres + private Storage behind our server layer). |
-| 2 | Region | **Canada (Central)**; Vercel functions pinned to `yul1`. Residency as a legal requirement still needs verification. |
+| 2 | Region | **Changed 2026-12-02: West US (Oregon, `us-west-2`)**, because the `coatshield-prod` project was created there and the owner chose to keep it. Vercel functions are pinned to `pdx1` (Portland, `us-west-2`, verified on vercel.com/docs/regions, last updated 2026-08-11). Client data is therefore stored in the US. Revisit before the first real Canadian salon (Phase 4) if Canadian residency becomes a requirement. The original decision was Canada (Central) with `yul1`; the steps below that mention Canada describe that original decision. |
 | 3 | Tier | **Free now** with a free uptime monitor on `/api/v1/health`; **Pro before the first real salon (Phase 4)**. |
 | 12 | Demo vaccine documents (3b) | **Not stored in demo mode**: as today, a demo visitor's vaccine document never leaves the browser. Vaccine-document storage starts with real salon accounts (Phase 4+). Coat photos and signatures are stored for the demo as planned. This overrides the planner's default. |
 | — | Local database | Owner approved starting Docker Desktop on the development machine for the local `postgres:17` container. |
