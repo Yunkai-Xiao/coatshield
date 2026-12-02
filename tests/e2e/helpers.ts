@@ -1,8 +1,9 @@
 // Shared helpers for the browser tests. Plain functions, no custom fixtures: a fixture's
 // `use(...)` callback trips react-hooks/rules-of-hooks in this repo's ESLint config.
 import http from "node:http";
-import type { BrowserContext, Page } from "@playwright/test";
+import type { APIRequestContext, BrowserContext, Page } from "@playwright/test";
 import { apiPaths } from "../../src/shared/api/paths";
+import { validIntakeBody } from "../helpers/fixtures";
 
 export const LOCAL_HOST = "127.0.0.1";
 export const PORT = 3100;
@@ -45,6 +46,18 @@ export async function gotoIntake(page: Page): Promise<void> {
   );
   await page.goto("/intake/kumo-atelier");
   await salonLoaded;
+}
+
+/**
+ * A valid intake body whose agreement is built from the policies this request context's visitor
+ * sees (GET /api/v1/salon), so a direct POST passes the server's agreement check (A2).
+ */
+export async function signedIntakeBody(
+  request: APIRequestContext,
+  overrides: Record<string, unknown> = {}
+): Promise<Record<string, unknown>> {
+  const { salon } = await (await request.get(apiPaths.salon)).json();
+  return validIntakeBody(overrides, salon);
 }
 
 /** Draws one stroke on the waiver signature pad with the mouse. */

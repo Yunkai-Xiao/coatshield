@@ -6,6 +6,20 @@ Each entry: **what happened → why → the rule now (and where it is enforced)*
 
 ---
 
+## 2026-12-02 (integrity): what the waiver and vaccine review rounds taught
+
+Context: `docs/plans/2026-12-02-waiver-vaccine-integrity.md` (A2 + F1), two review rounds by Codex and Antigravity.
+
+### L14. A request that can set the session cookie is a write, and writes must not race
+- **What happened:** the vaccine check became a first write (it creates the visitor's demo sandbox). Two checks, or a check and the intake POST, sent before any cookie existed each created a sandbox; whichever `Set-Cookie` arrived last won, so the id shown or the card just saved belonged to a session the page no longer had. The first fix (a request queue) then took its cancellation number only when the queued request started, so a check queued for one pet could fill in the next pet's record.
+- **Why:** the page treated the check as a read ("show the result, ignore stale ones"), and ignoring a stale response does not undo its cookie. The cancel token was tied to when work ran, not to when the owner chose.
+- **Rule now:** on a page that may not have a session yet, cookie-setting requests run one at a time and the submit waits for any still in flight (`vaccineRequest` in the intake); a cancellation number is taken at the moment of the owner's choice, before any waiting. A plan's state table lists which requests can create the session.
+
+### L15. A stored record can be damaged; the screen must say so, not crash or guess
+- **What happened:** a sealed waiver with a missing text or a non-string hash either threw while hashing (taking the whole queue down) or was shown as a "legacy" card with today's rebuilt text under the owner's signature.
+- **Why:** the code had two cases in mind (old card, intact card) and treated everything else as one of them.
+- **Rule now:** integrity checks return a third answer for damaged data (`mismatch`), never throw, and the screen shows a rebuild only for genuinely old records (`not_stored`); stored fields are type-checked before use (`typeof ... === "string"`).
+
 ## 2026-12-02 (later): what the repair and its two review rounds taught
 
 Context: the plan `docs/plans/2026-12-02-ui-design-system.md` was implemented (steps 9–15 by three parallel agents) and reviewed twice by Codex and Antigravity with screenshots. Round 1 returned 20 findings, round 2 another 14; all are logged with a decision in the plan's Review log. The before/after audit numbers: 176 automatic layout problems → 0; ~270 inline `style` objects → 0 (now a lint error).
@@ -42,7 +56,6 @@ Context: the plan `docs/plans/2026-12-02-ui-design-system.md` was implemented (s
 
 ### Still open
 - The Japanese hero heading on a 390px phone breaks inside a word (仕上/がり). `word-break: auto-phrase` made it worse in Chromium; the fix is likely a shorter heading or explicit `<wbr>` points in the ja copy. P3.
-- A2 (store the signed text and one signer name for typed signatures) and F1 (vaccine `expired` status and server-bound verification) are follow-ups, not UI fixes.
 
 ## 2026-12-02: the UI drifted until it looked unprofessional
 

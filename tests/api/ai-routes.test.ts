@@ -14,12 +14,20 @@ async function expectError(res: Response, status: number) {
 }
 
 describe("AI routes (demo mode)", () => {
-  test("9. verify-vaccine without a document returns the labelled sample", async () => {
-    const res = await post(verifyVaccine, "/api/verify-vaccine", {});
+  test("9. A6 verify-vaccine returns the labelled sample with a verification id and sets one cookie", async () => {
+    const visitor = newVisitor();
+    const res = await call(visitor, () => verifyVaccine.POST(jsonRequest("POST", "/api/verify-vaccine", {})));
     expect(res.status).toBe(200);
-    const { vaccine } = await res.json();
+    expect(res.headers.get("cache-control")).toBe("private, no-store");
+    const { vaccine, verification } = await res.json();
     expect(vaccine.providerUsed).toBe("demo");
     expect(vaccine.clinicName).toContain("Vancouver Westside");
+    expect(typeof vaccine.verifiedAt).toBe("string");
+    expect(vaccine).not.toHaveProperty("verificationId");
+    expect(verification.id).toMatch(/^vv-[0-9a-f]{32}$/);
+    expect(Date.parse(verification.expiresAt) - Date.parse(vaccine.verifiedAt)).toBe(2 * 60 * 60 * 1000);
+    expect(visitor.setCalls).toHaveLength(1);
+    expect(visitor.setCalls[0].name).toBe("cs_demo_sid");
   });
 
   test("9. detect-breed in demo mode finds no pet; bad input is a 400", async () => {

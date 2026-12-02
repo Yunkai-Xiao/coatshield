@@ -6,10 +6,21 @@ import type {
   IntakeRecord,
   IntakeStatus,
   SalonConfig,
+  SignedWaiver,
   VaccineRecord,
 } from "@/lib/types";
 
-export type IntakeDTO = IntakeRecord;
+/**
+ * Whether a card's stored agreement still matches its hash: `not_stored` for cards signed before
+ * agreements were stored (the desk shows a labelled reconstruction).
+ */
+export type AgreementCheck = "ok" | "mismatch" | "not_stored";
+
+/** A card as the desk receives it. `vaccine.verificationId` is never sent. */
+export interface IntakeDTO extends Omit<IntakeRecord, "waiver" | "vaccine"> {
+  vaccine: Omit<VaccineRecord, "verificationId">;
+  waiver: SignedWaiver & { agreementCheck: AgreementCheck };
+}
 export type SalonDTO = SalonConfig;
 
 export interface IntakeListResponse {
@@ -17,7 +28,12 @@ export interface IntakeListResponse {
 }
 
 export interface IntakeCreatedResponse {
-  intake: { id: string; status: IntakeStatus; createdAt: string };
+  intake: {
+    id: string;
+    status: IntakeStatus;
+    createdAt: string;
+    waiver: { signedByName: string; agreementVersion: string; agreementSha256: string };
+  };
 }
 
 export interface IntakeUpdatedResponse {
@@ -37,6 +53,8 @@ export interface HealthResponse {
 export interface SalonResponse {
   salon: SalonDTO;
   activeProvider: AIProviderMode;
+  /** The agreement version this server builds; a page built for another one must reload. */
+  agreementVersion: string;
 }
 
 export interface AnalyzeCoatResponse {
@@ -44,7 +62,9 @@ export interface AnalyzeCoatResponse {
 }
 
 export interface VerifyVaccineResponse {
-  vaccine: VaccineRecord;
+  vaccine: Omit<VaccineRecord, "verificationId">;
+  /** The server-issued verification the intake submission references; null when nothing was read. */
+  verification: { id: string; expiresAt: string } | null;
 }
 
 export interface DetectBreedResponse {
@@ -69,6 +89,8 @@ export type ApiErrorCode =
   | "rate_limited"
   | "auth_unavailable"
   | "invalid_token"
+  | "agreement_changed"
+  | "vaccine_verification_unavailable"
   | "server_error";
 
 export type AuthMethod = "email" | "google";

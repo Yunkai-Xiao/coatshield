@@ -14,7 +14,7 @@ import { errorFields, logEvent } from "./log";
 import { jsonRepos } from "./repos/json";
 import { pingDatabase, postgresAccounts, postgresRepos } from "./repos/postgres";
 import type { Repos } from "./repos/types";
-import { createAiService } from "./services/ai";
+import { createAiService, newVaccineVerificationId } from "./services/ai";
 import { createAuthService } from "./services/auth";
 import { createHealthService } from "./services/health";
 import { createIntakeService, newIntakeId } from "./services/intakes";
@@ -32,7 +32,12 @@ export const intakeService = createIntakeService({
 
 export const salonService = createSalonService({ repos, ai: liveAi });
 
-export const aiService = createAiService({ repos, ai: liveAi });
+export const aiService = createAiService({
+  repos,
+  ai: liveAi,
+  now: () => new Date(),
+  newVerificationId: newVaccineVerificationId,
+});
 
 export const healthService = createHealthService({
   store: usePostgres ? "postgres" : "json",

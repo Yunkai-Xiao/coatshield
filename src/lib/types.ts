@@ -1,3 +1,5 @@
+import type { VaccineStatus } from "@/shared/intake-rules";
+
 export type Locale = "en" | "zh" | "ja" | "ko";
 
 export type MattingRisk = "low" | "moderate" | "high";
@@ -36,13 +38,18 @@ export interface CoatAssessment {
 }
 
 export interface VaccineRecord {
-  status: "verified" | "expiring_soon" | "missing";
+  /** As of the day the server stored it; screens recompute it for today (`vaccineStatusOn`). */
+  status: VaccineStatus;
   clinicName: string;
   rabiesExpiry: string;
   dhppExpiry: string;
   bordetellaExpiry: string;
   confidence: number;
   providerUsed: AIProviderMode;
+  /** When the server issued the verification this record came from. Absent on older records. */
+  verifiedAt?: string;
+  /** The server-issued verification the submission referenced. Stored, never sent to clients. */
+  verificationId?: string;
 }
 
 export interface TemperamentProfile {
@@ -65,12 +72,22 @@ export interface StyleSpec {
 }
 
 export interface SignedWaiver {
+  /** Always the intake's owner name (set by the server). */
   signedByName: string;
   signedAt: string;
+  /** A drawn signature's PNG; "" for a typed signature (rendered from `signedByName`). */
   signatureDataUrl: string;
   acceptedMattingClause: boolean;
   acceptedSeniorClause: boolean;
   acceptedCancellationClause: boolean;
+  /** Absent on records stored before typed signatures were recorded: treat as "drawn". */
+  signatureMethod?: "drawn" | "typed";
+  /** The exact agreement the owner accepted (server rebuild, equal to what the page showed). */
+  agreementText?: string;
+  agreementVersion?: string;
+  agreementLocale?: Locale;
+  /** SHA-256 (hex) of `agreementText` as UTF-8. */
+  agreementSha256?: string;
 }
 
 export interface IntakeRecord {

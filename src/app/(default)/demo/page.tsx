@@ -16,13 +16,17 @@ import {
 import { useLocale } from "@/components/LocaleProvider";
 import { DemoBanner } from "@/components/DemoBanner";
 import { apiPaths } from "@/shared/api/paths";
-import { seniorClauseApplies } from "@/shared/intake-rules";
+import type { IntakeDTO } from "@/shared/api/dto";
+import { isPastDate, seniorClauseApplies, vaccineStatusOn, type VaccineStatus } from "@/shared/intake-rules";
 import { fmt, LOCALE_FULL_NAMES, LOCALE_LABELS, STYLE_PRESET_LABELS, UI } from "@/lib/i18n";
 import { generateSalonWaiverDocument } from "@/lib/waiver-template";
 import { BREED_OPTIONS } from "@/lib/breeds";
 import { absoluteUrl } from "@/lib/seo/site";
 import { HTML_LANG } from "@/lib/seo/locales";
-import { IntakeRecord, IntakeStatus, Locale, MattingRisk, SalonConfig } from "@/lib/types";
+import { IntakeStatus, Locale, MattingRisk, SalonConfig } from "@/lib/types";
+
+/** A card as the API sends it: the stored record plus the agreement check (A2). */
+type IntakeRecord = IntakeDTO;
 
 const LOCALES: Locale[] = ["en", "zh", "ja", "ko"];
 type Filter = "all" | "high_mat" | "quiet" | "pending";
@@ -35,6 +39,17 @@ const RISK_BADGE: Record<MattingRisk, string> = {
 
 function endPrintIsolation() {
   document.documentElement.classList.remove("print-isolate");
+}
+
+/** The vaccine record's status today (F1): a card verified last month can be expired now. */
+function vaxStatusToday(vaccine: IntakeRecord["vaccine"]): VaccineStatus {
+  return vaccine.status === "missing" ? "missing" : vaccineStatusOn(vaccine, new Date());
+}
+
+/** A vaccine expiry date; a date that has passed says so in words, not only in colour. */
+function VaccineDate({ date, expiredLabel }: { date: string; expiredLabel: string }) {
+  const expired = isPastDate(date, new Date());
+  return <dd className={`num${expired ? " is-expired" : ""}`}>{expired ? fmt(expiredLabel, { date }) : date}</dd>;
 }
 
 function needsQuietSlot(item: IntakeRecord): boolean {
@@ -234,7 +249,7 @@ function DashboardContent() {
 
   const highMatCount = intakes.filter((i) => i.assessment.mattingRisk === "high").length;
   const quietCount = intakes.filter(needsQuietSlot).length;
-  const verifiedVaxCount = intakes.filter((i) => i.vaccine.status === "verified").length;
+  const verifiedVaxCount = intakes.filter((i) => vaxStatusToday(i.vaccine) === "verified").length;
 
   const filters: { key: Filter; label: string }[] = [
     { key: "all", label: d.filterAll },
@@ -330,7 +345,7 @@ function DashboardContent() {
                 </div>
                 <div>
                   <dt>{d.statVerified}</dt>
-                  <dd>{shown(verifiedVaxCount)}</dd>
+                  <dd id="dash-stat-verified">{shown(verifiedVaxCount)}</dd>
                 </div>
               </dl>
             </div>
@@ -378,6 +393,7 @@ function DashboardContent() {
 
                 {selectedCard && (
                   <PrepCardDetail
+                    key={selectedCard.id}
                     card={selectedCard}
                     cardLang={cardLang}
                     setCardLang={setCardLang}
@@ -533,6 +549,14 @@ function PrepCardDetail({
   const status = statusLabel(card.status);
   const { assessment, temperament, styleSpec, vaccine, waiver } = card;
   const signedAt = new Date(waiver.signedAt).toLocaleString(locale);
+  const vaxStatus = vaxStatusToday(vaccine);
+  // A2: the stored agreement is the record. Old cards (none stored) show a labelled rebuild.
+  const storedAgreement = waiver.agreementCheck !== "not_stored" && typeof waiver.agreementText === "string";
+  // Stored fields are shown only when they have the right type: a damaged card says "mismatch",
+  // it does not crash the desk.
+  const agreementVersion = typeof waiver.agreementVersion === "string" ? waiver.agreementVersion : "";
+  const agreementSha256 = typeof waiver.agreementSha256 === "string" ? waiver.agreementSha256 : "";
+  const signedLocale = waiver.agreementLocale ?? card.clientLocale;
   // "Print" isolates the signed-waiver section until afterprint, or until this card goes away.
   const printTimer = useRef<number | undefined>(undefined);
   useEffect(
@@ -720,7 +744,7 @@ function PrepCardDetail({
           <h3 className="block-title" id="block-vaccines">
             {d.vaccineStatus}
           </h3>
-          {vaccine.status === "missing" ? (
+          {vaxStatus === "missing" ? (
             <>
               <ul className="flag-list">
                 <li className="flag-amber">{d.vaxMissing}</li>
@@ -730,9 +754,13 @@ function PrepCardDetail({
           ) : (
             <>
               <ul className="flag-list">
-                <li className={vaccine.status === "expiring_soon" ? "flag-amber" : "flag-sage"}>
-                  {vaccine.status === "expiring_soon" ? d.vaxExpiring : d.vaxVerified}
-                </li>
+                {vaxStatus === "expired" ? (
+                  <li className="flag-rust">{d.vaxExpired}</li>
+                ) : vaxStatus === "expiring_soon" ? (
+                  <li className="flag-amber">{d.vaxExpiring}</li>
+                ) : (
+                  vaxStatus === "verified" && <li className="flag-sage">{d.vaxVerified}</li>
+                )}
               </ul>
               <dl className="meta-grid">
                 <div>
@@ -741,17 +769,23 @@ function PrepCardDetail({
                 </div>
                 <div>
                   <dt>{d.vaxRabies}</dt>
-                  <dd className="num">{vaccine.rabiesExpiry}</dd>
+                  <VaccineDate date={vaccine.rabiesExpiry} expiredLabel={d.dateExpired} />
                 </div>
                 <div>
                   <dt>{d.vaxDhpp}</dt>
-                  <dd className="num">{vaccine.dhppExpiry}</dd>
+                  <VaccineDate date={vaccine.dhppExpiry} expiredLabel={d.dateExpired} />
                 </div>
                 <div>
                   <dt>{d.vaxBordetella}</dt>
-                  <dd className="num">{vaccine.bordetellaExpiry}</dd>
+                  <VaccineDate date={vaccine.bordetellaExpiry} expiredLabel={d.dateExpired} />
                 </div>
               </dl>
+              {vaxStatus === "expired" && <p className="text-ui text-secondary">{d.vaxExpiredNote}</p>}
+              <p className="text-sm text-muted" id="vaccine-checked-line">
+                {vaccine.verifiedAt
+                  ? fmt(d.vaxCheckedOn, { date: new Date(vaccine.verifiedAt).toLocaleString(locale) })
+                  : d.vaxLegacy}
+              </p>
               {vaccine.providerUsed === "demo" && <p className="text-sm text-muted">{t.demo.sampleBadge}</p>}
             </>
           )}
@@ -763,7 +797,7 @@ function PrepCardDetail({
             {d.signedWaiverProof}
           </h3>
           <div className="split">
-            <div className="stack-3">
+            <div className="grow stack-3">
               {clauses.length > 0 && (
                 <ul className="check-list">
                   {clauses.map((c) => (
@@ -783,15 +817,46 @@ function PrepCardDetail({
                   <dt>{d.signedOn}</dt>
                   <dd className="num">{signedAt}</dd>
                 </div>
+                {waiver.agreementLocale && LOCALE_FULL_NAMES[waiver.agreementLocale] && (
+                  <div>
+                    <dt>{d.signedIn}</dt>
+                    <dd>{LOCALE_FULL_NAMES[waiver.agreementLocale]}</dd>
+                  </div>
+                )}
+                {agreementVersion && (
+                  <div>
+                    <dt>{d.agreementVersion}</dt>
+                    <dd className="num">{agreementVersion}</dd>
+                  </div>
+                )}
+                {agreementSha256 && (
+                  <div>
+                    <dt>{d.agreementRef}</dt>
+                    <dd className="num" title={agreementSha256}>
+                      {agreementSha256.slice(0, 12)}
+                    </dd>
+                  </div>
+                )}
               </dl>
             </div>
-            {waiver.signatureDataUrl && (
-              <img src={waiver.signatureDataUrl} alt={d.signatureAlt} className="signature-img" />
+            {/* A typed signature is the stored signer name, never a picture of one (A2). */}
+            {waiver.signatureMethod === "typed" ? (
+              <div className="stack-1">
+                <div className="sig-typed" id="signed-typed-signature">
+                  {waiver.signedByName}
+                </div>
+                <p className="text-sm text-muted">{d.typedSignature}</p>
+              </div>
+            ) : (
+              waiver.signatureDataUrl && (
+                <img src={waiver.signatureDataUrl} alt={d.signatureAlt} className="signature-img" />
+              )
             )}
           </div>
           <div className="cluster no-print">
             <button
               type="button"
+              id="view-signed-btn"
               className="btn btn-secondary btn-sm"
               aria-expanded={showSignedWaiverDoc}
               aria-controls="signed-waiver-doc"
@@ -802,11 +867,14 @@ function PrepCardDetail({
             </button>
             <button
               type="button"
+              id="print-signed-btn"
               className="btn btn-quiet btn-sm"
               onClick={() => {
                 setShowSignedWaiverDoc(true);
                 document.documentElement.classList.add("print-isolate");
                 window.addEventListener("afterprint", endPrintIsolation, { once: true });
+                // One pending print per card: a second click replaces the first.
+                window.clearTimeout(printTimer.current);
                 printTimer.current = window.setTimeout(() => window.print(), 100);
               }}
             >
@@ -814,7 +882,29 @@ function PrepCardDetail({
               {d.printSigned}
             </button>
           </div>
-          {showSignedWaiverDoc && (
+          {showSignedWaiverDoc && waiver.agreementCheck === "mismatch" && (
+            <div className="notice notice-error" role="alert" id="signed-doc-mismatch-note">
+              <AlertCircle size={16} aria-hidden="true" />
+              <span>{d.signedDocMismatch}</span>
+            </div>
+          )}
+          {showSignedWaiverDoc && waiver.agreementCheck === "ok" && cardLang !== signedLocale && (
+            <p className="text-sm text-secondary" id="signed-doc-language-note">
+              {fmt(d.signedDocLanguage, { language: LOCALE_FULL_NAMES[signedLocale] })}
+            </p>
+          )}
+          {showSignedWaiverDoc && waiver.agreementCheck === "not_stored" && (
+            <div className="notice notice-warn" role="note" id="signed-doc-legacy-note">
+              <AlertCircle size={16} aria-hidden="true" />
+              <span>{d.signedDocLegacy}</span>
+            </div>
+          )}
+          {showSignedWaiverDoc && storedAgreement && (
+            <pre className="signed-doc" id="signed-waiver-doc" lang={HTML_LANG[signedLocale]}>
+              {waiver.agreementText}
+            </pre>
+          )}
+          {showSignedWaiverDoc && waiver.agreementCheck === "not_stored" && (
             <pre className="signed-doc" id="signed-waiver-doc" lang={HTML_LANG[cardLang]}>
               {generateSalonWaiverDocument({
                 locale: cardLang,

@@ -41,6 +41,19 @@ export function text(max: number, min = 0) {
     .refine((v) => !LONE_SURROGATE.test(v), { message: "Contains invalid characters" });
 }
 
+/**
+ * Text that must arrive exactly as sent (not trimmed): 1..max characters, without control
+ * characters (tab and newline allowed) and without lone surrogates.
+ */
+export function exactText(max: number) {
+  return z
+    .string()
+    .min(1)
+    .max(max)
+    .refine((v) => !CONTROL_CHARS.test(v), { message: "Contains control characters" })
+    .refine((v) => !LONE_SURROGATE.test(v), { message: "Contains invalid characters" });
+}
+
 type ImageMime = "jpeg" | "png" | "webp";
 
 /** A base64 `data:image/...` URL of one of the given types, at most `maxChars` long. */

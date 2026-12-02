@@ -4,7 +4,9 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import {
   addIntake,
   deleteIntake,
+  findVaccineVerification,
   getSalonConfig,
+  issueVaccineVerification,
   isKnownIntakeId,
   listIntakes,
   updateIntake,
@@ -216,5 +218,82 @@ describe("json store", () => {
     const raw = fs.readFileSync(storeFile(), "utf-8");
     expect(raw).not.toContain("Claire Henderson");
     expect(listIntakes(a).find((i) => i.id === "cs-101")?.ownerName).toBe("Claire Henderson");
+  });
+
+  test("U28 a sandbox written before verifications existed still loads and accepts one", () => {
+    const a = sid();
+    const old = ownRecord();
+    // A v3 file as written before F1: no vaccineVerifications key, an intake without the new fields.
+    const now = Date.now();
+    fs.writeFileSync(
+      storeFile(),
+      JSON.stringify({
+        version: 3,
+        sandboxes: { [a]: { issuedAt: now, updatedAt: now, salon: {}, intakes: [old], seedPatches: {} } },
+      })
+    );
+    expect(listIntakes(a).find((i) => i.id === old.id)).toEqual(old);
+    const v = {
+      id: "vv-" + "c".repeat(32),
+      issuedAt: new Date(now).toISOString(),
+      expiresAt: new Date(now + 60_000).toISOString(),
+      result: {
+        clinicName: "Clinic",
+        rabiesExpiry: "2030-01-01",
+        dhppExpiry: "2030-01-01",
+        bordetellaExpiry: "2030-01-01",
+        confidence: 0.9,
+        providerUsed: "demo" as const,
+      },
+    };
+    issueVaccineVerification(a, v);
+    expect(findVaccineVerification(a, v.id, new Date(now))).toEqual(v);
+    expect(listIntakes(a).find((i) => i.id === old.id)).toEqual(old);
+  });
+
+  test("a verification issued with a caller clock hours behind this host is kept", () => {
+    const a = sid();
+    const issued = Date.parse("2026-12-01T18:00:00.000Z");
+    const v = {
+      id: "vv-" + "e".repeat(32),
+      issuedAt: new Date(issued).toISOString(),
+      expiresAt: new Date(issued + 2 * 60 * 60 * 1000).toISOString(),
+      result: {
+        clinicName: "Clinic",
+        rabiesExpiry: "2030-01-01",
+        dhppExpiry: "2030-01-01",
+        bordetellaExpiry: "2030-01-01",
+        confidence: 0.9,
+        providerUsed: "demo" as const,
+      },
+    };
+    issueVaccineVerification(a, v);
+    expect(findVaccineVerification(a, v.id, new Date(issued + 60_000))).toEqual(v);
+  });
+
+  test("a used verification is dropped from the file; a refused add writes nothing", () => {
+    const a = sid();
+    const now = Date.now();
+    const v = {
+      id: "vv-" + "d".repeat(32),
+      issuedAt: new Date(now).toISOString(),
+      expiresAt: new Date(now + 60_000).toISOString(),
+      result: {
+        clinicName: "Clinic",
+        rabiesExpiry: "2030-01-01",
+        dhppExpiry: "2030-01-01",
+        bordetellaExpiry: "2030-01-01",
+        confidence: 0.9,
+        providerUsed: "demo" as const,
+      },
+    };
+    issueVaccineVerification(a, v);
+    addIntake(a, ownRecord(), { verificationId: v.id, now: new Date(now) });
+    expect(fs.readFileSync(storeFile(), "utf-8")).not.toContain(v.id);
+    const before = fs.readFileSync(storeFile(), "utf-8");
+    expect(() => addIntake(a, ownRecord(), { verificationId: v.id, now: new Date(now) })).toThrow(
+      expect.objectContaining({ status: 409 })
+    );
+    expect(fs.readFileSync(storeFile(), "utf-8")).toBe(before);
   });
 });

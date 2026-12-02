@@ -1,8 +1,11 @@
 // Intake business rules: the server-owned fields of a new intake, and who may change which card.
-import type { IntakeRecord, IntakeStatus, MattingRisk } from "@/lib/types";
-import { normalizeVaccine, type CreateIntakeRequest } from "@/shared/schemas";
+import type { IntakeRecord, IntakeStatus, MattingRisk, VaccineRecord } from "@/lib/types";
+import { AGREEMENT_VERSION, buildAgreement } from "@/shared/agreement";
+import { seniorClauseApplies, vaccineStatusOn } from "@/shared/intake-rules";
+import type { CreateIntakeRequest } from "@/shared/schemas";
+import { sealAgreement } from "../agreement";
 import type { AiPort } from "../ai/types";
-import { notFound } from "../errors";
+import { agreementChanged, notFound, vaccineVerificationUnavailable } from "../errors";
 import type { IntakePatch, Repos } from "../repos/types";
 import type { VisitorSession } from "./types";
 
@@ -40,7 +43,38 @@ export function createIntakeService({ repos, ai, now: clock, newId }: IntakeServ
     async create(session: VisitorSession, input: CreateIntakeRequest): Promise<IntakeRecord> {
       // Read-only until the write: the session is established right before saving (below), so it
       // cannot expire while the AI calls run, and a failed request sets no cookie.
-      const salon = await repos.salons.get(await session.read());
+      const scope = await session.read();
+      const salon = await repos.salons.get(scope);
+
+      // A2: the agreement is the server's own rebuild from the validated submission and this
+      // visitor's salon terms. The page's copy is only a witness: it must be identical, or the
+      // owner accepted something else (terms changed while reading, or an older page).
+      const agreement = buildAgreement({
+        salon,
+        locale: input.clientLocale,
+        petName: input.petName,
+        petBreedEn: input.petBreed,
+        ownerName: input.ownerName,
+        isSenior: input.temperament.isSenior,
+        petAgeYears: input.petAgeYears,
+      });
+      if (
+        input.waiver.agreementVersion !== AGREEMENT_VERSION ||
+        input.waiver.agreementText !== agreement.text
+      ) {
+        throw agreementChanged();
+      }
+      const agreementHasSeniorClause = seniorClauseApplies({
+        isSenior: input.temperament.isSenior,
+        petAgeYears: input.petAgeYears,
+      });
+
+      // F1: vaccine dates come only from a verification this server issued to this visitor.
+      // Checked before the AI calls, so a refused submission never reaches a paid model.
+      const verification = input.vaccineVerificationId
+        ? await repos.vaccineVerifications.find(scope, input.vaccineVerificationId, clock())
+        : null;
+      if (input.vaccineVerificationId && !verification) throw vaccineVerificationUnavailable();
 
       // Server-owned: the assessment is recomputed, never taken from the client.
       const assessment = await ai.analyzeCoat({
@@ -57,10 +91,27 @@ export function createIntakeService({ repos, ai, now: clock, newId }: IntakeServ
         input.clientLocale
       );
       const now = clock();
-      // The provider is the server's own, except that a record the client marks as a demo sample
-      // stays a sample (that can only downgrade it, never make it look verified).
-      const vaccineProvider = input.vaccine?.providerUsed === "demo" ? "demo" : ai.activeProvider();
-      const vaccine = normalizeVaccine(input.vaccine, vaccineProvider, now);
+      const vaccine: VaccineRecord = verification
+        ? {
+            status: vaccineStatusOn(verification.result, now),
+            clinicName: verification.result.clinicName,
+            rabiesExpiry: verification.result.rabiesExpiry,
+            dhppExpiry: verification.result.dhppExpiry,
+            bordetellaExpiry: verification.result.bordetellaExpiry,
+            confidence: verification.result.confidence,
+            providerUsed: verification.result.providerUsed,
+            verifiedAt: verification.issuedAt,
+            verificationId: verification.id,
+          }
+        : {
+            status: "missing",
+            clinicName: "",
+            rabiesExpiry: "",
+            dhppExpiry: "",
+            bordetellaExpiry: "",
+            confidence: 0,
+            providerUsed: ai.activeProvider(),
+          };
       const status = deriveIntakeStatus(input.temperament, assessment.mattingRisk);
       const timestamp = now.toISOString();
 
@@ -102,16 +153,25 @@ export function createIntakeService({ repos, ai, now: clock, newId }: IntakeServ
         },
         vaccine,
         waiver: {
-          signedByName: input.waiver.signedByName,
+          // One signer name: the intake's owner. A typed signature is that name, so it has no image.
+          signedByName: input.ownerName,
           signedAt: timestamp,
-          signatureDataUrl: input.waiver.signatureDataUrl,
+          signatureMethod: input.waiver.signatureMethod,
+          signatureDataUrl:
+            input.waiver.signatureMethod === "drawn" ? input.waiver.signatureDataUrl : "",
           acceptedMattingClause: input.waiver.acceptedMattingClause,
-          acceptedSeniorClause: input.waiver.acceptedSeniorClause,
+          // Only a clause that is in the signed text can be recorded as accepted.
+          acceptedSeniorClause: input.waiver.acceptedSeniorClause && agreementHasSeniorClause,
           acceptedCancellationClause: input.waiver.acceptedCancellationClause,
+          ...sealAgreement(agreement),
         },
       };
 
-      return repos.intakes.add(await session.ensure(), record);
+      return repos.intakes.add(
+        await session.ensure(),
+        record,
+        verification ? { consumeVerificationId: verification.id, now } : undefined
+      );
     },
 
     async patch(session: VisitorSession, id: string, patch: IntakePatch): Promise<IntakeRecord> {

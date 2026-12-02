@@ -4,43 +4,22 @@ import React, { useEffect, useRef, useState } from "react";
 import { PenTool, Type, CheckCircle2 } from "lucide-react";
 import { useLocale } from "@/components/LocaleProvider";
 
+/**
+ * What the pad holds. A typed signature is the signer's name itself (the owner-name field), so it
+ * carries no image and can never show a different name from the one recorded (A2).
+ */
+export type IntakeSignature = { method: "drawn"; dataUrl: string } | { method: "typed" };
+
 interface SignaturePadProps {
-  onChange: (dataUrl: string) => void;
-  defaultTypedName?: string;
-}
-
-function renderTypedSignatureToDataUrl(fullName: string): string {
-  const trimmed = fullName.trim();
-  if (!trimmed || typeof document === "undefined") return "";
-  const canvas = document.createElement("canvas");
-  canvas.width = 640;
-  canvas.height = 180;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return "";
-
-  ctx.fillStyle = "#ffffff";
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-  ctx.strokeStyle = "#e5dfd5";
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(36, 138);
-  ctx.lineTo(604, 138);
-  ctx.stroke();
-
-  ctx.save();
-  ctx.translate(48, 114);
-  ctx.rotate(-0.025);
-  ctx.fillStyle = "#1c1b19";
-  ctx.font = "italic 52px Georgia, 'Times New Roman', cursive, serif";
-  ctx.fillText(trimmed, 0, 0, 540);
-  ctx.restore();
-
-  return canvas.toDataURL("image/png");
+  /** The one signer name (the intake's owner-name field). Type mode shows exactly this. */
+  signerName: string;
+  /** While the form is being sent: no drawing, no mode switch, no clearing. */
+  disabled?: boolean;
+  onChange: (signature: IntakeSignature | null) => void;
 }
 
 /** Draw or type a signature. Labels follow the page language (`intake.sig*`). */
-export function SignaturePad({ onChange, defaultTypedName = "" }: SignaturePadProps) {
+export function SignaturePad({ signerName, disabled = false, onChange }: SignaturePadProps) {
   const { t } = useLocale();
   const s = t.intake;
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -49,7 +28,7 @@ export function SignaturePad({ onChange, defaultTypedName = "" }: SignaturePadPr
   const stroked = useRef(false);
   const [mode, setMode] = useState<"draw" | "type">("draw");
   const [hasStroke, setHasStroke] = useState(false);
-  const [typedSig, setTypedSig] = useState("");
+  const typedName = signerName.trim();
 
   useEffect(() => {
     if (mode !== "draw") return;
@@ -76,6 +55,7 @@ export function SignaturePad({ onChange, defaultTypedName = "" }: SignaturePadPr
   };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (disabled) return;
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext("2d");
     if (!canvas || !ctx) return;
@@ -102,41 +82,34 @@ export function SignaturePad({ onChange, defaultTypedName = "" }: SignaturePadPr
     drawing.current = false;
     const canvas = canvasRef.current;
     if (canvas && stroked.current) {
-      onChange(canvas.toDataURL("image/png"));
+      onChange({ method: "drawn", dataUrl: canvas.toDataURL("image/png") });
     }
   };
 
+  const clearCanvas = () => {
+    const canvas = canvasRef.current;
+    const ctx = canvas?.getContext("2d");
+    if (canvas && ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
+    stroked.current = false;
+    setHasStroke(false);
+  };
+
+  // Clear empties the pad: in Type mode it goes back to Draw, unsigned.
   const handleClear = () => {
-    if (mode === "draw") {
-      const canvas = canvasRef.current;
-      const ctx = canvas?.getContext("2d");
-      if (canvas && ctx) {
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-      }
-      stroked.current = false;
-      setHasStroke(false);
-      onChange("");
-    } else {
-      setTypedSig("");
-      onChange("");
-    }
+    if (mode === "draw") clearCanvas();
+    else setMode("draw");
+    onChange(null);
   };
 
   const switchMode = (nextMode: "draw" | "type") => {
     if (nextMode === mode) return;
     setMode(nextMode);
-    if (nextMode === "type") {
-      const initial = typedSig || defaultTypedName;
-      setTypedSig(initial);
-      onChange(renderTypedSignatureToDataUrl(initial));
-    } else {
-      stroked.current = false;
-      setHasStroke(false);
-      onChange("");
-    }
+    stroked.current = false;
+    setHasStroke(false);
+    onChange(nextMode === "type" ? { method: "typed" } : null);
   };
 
-  const isSigned = mode === "draw" ? hasStroke : typedSig.trim().length > 0;
+  const isSigned = mode === "draw" ? hasStroke : typedName.length > 0;
 
   return (
     <div className="stack-3">
@@ -153,14 +126,32 @@ export function SignaturePad({ onChange, defaultTypedName = "" }: SignaturePadPr
 
         <div className="cluster-tight">
           <div className="segmented" role="group" aria-label={s.sigMethod}>
-            <button type="button" aria-pressed={mode === "draw"} onClick={() => switchMode("draw")}>
+            <button
+              type="button"
+              id="signature-mode-draw"
+              aria-pressed={mode === "draw"}
+              disabled={disabled}
+              onClick={() => switchMode("draw")}
+            >
               <PenTool size={13} aria-hidden="true" /> {s.sigDraw}
             </button>
-            <button type="button" aria-pressed={mode === "type"} onClick={() => switchMode("type")}>
+            <button
+              type="button"
+              id="signature-mode-type"
+              aria-pressed={mode === "type"}
+              disabled={disabled}
+              onClick={() => switchMode("type")}
+            >
               <Type size={13} aria-hidden="true" /> {s.sigType}
             </button>
           </div>
-          <button type="button" className="btn btn-quiet btn-sm" onClick={handleClear} id="clear-signature-btn">
+          <button
+            type="button"
+            className="btn btn-quiet btn-sm"
+            onClick={handleClear}
+            id="clear-signature-btn"
+            disabled={disabled}
+          >
             {s.clearSig}
           </button>
         </div>
@@ -182,25 +173,10 @@ export function SignaturePad({ onChange, defaultTypedName = "" }: SignaturePadPr
         </div>
       ) : (
         <div className="stack-2">
-          <div className="field">
-            <label htmlFor="signature-typed-name">{s.sigTypeLabel}</label>
-            <input
-              id="signature-typed-name"
-              type="text"
-              className="input"
-              autoComplete="name"
-              placeholder={s.ownerNamePlaceholder}
-              value={typedSig}
-              onChange={(e) => {
-                const val = e.target.value;
-                setTypedSig(val);
-                onChange(renderTypedSignatureToDataUrl(val));
-              }}
-            />
+          <div id="signature-typed-preview" className={`sig-typed${typedName ? "" : " is-empty"}`}>
+            {typedName || s.sigTypedEmpty}
           </div>
-          <div className={`sig-typed${typedSig.trim() ? "" : " is-empty"}`} aria-hidden="true">
-            {typedSig.trim() || s.sigPreview}
-          </div>
+          <p className="field-help">{s.sigTypedHelp}</p>
         </div>
       )}
 

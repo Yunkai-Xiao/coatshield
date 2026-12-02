@@ -104,7 +104,8 @@ All classes are plain CSS. States: default · hover · `:focus-visible` (outline
 | `.steps` | Numbered `<ol>`; number in accent sans figures, title `--text-title`, text; hairline above each step, no card. | how it works |
 | `.summary-row` | Inline `<dl>` of figures: label `--text-sm` muted, value `.num` 600. | desk summary |
 | `.estimate` | Grid of labelled figures (`auto-fit, minmax(120px, 1fr)`), values `.num`. | price / time / dematting |
-| `.meta-grid` | `<dl>` of label/value pairs; replaces middle-dot meta strings. | pet details |
+| `.meta-grid` | `<dl>` of label/value pairs; replaces middle-dot meta strings. `dd.is-expired` = a date that has passed (rust text, and the words "(expired)" in the value). | pet details, vaccine dates |
+| `.sig-typed` (+ `.is-empty`) | A typed signature: the stored signer name in a script face, dashed box. `is-empty` = muted prompt before a name exists. In `components.css` (intake pad, receipt, desk). | typed signature |
 | `.check-list` / `.flag-list` | List with a check icon / a colored dot + text (handling flags are not badges). | signed clauses, handling |
 | `.cta-band` | Muted band: heading, one sentence, one primary and at most one secondary button; stacks with `.btn-block` ≤640px. | closing section |
 | `.breadcrumb` | `<nav aria-label><ol>` with CSS `/` separators. | template page |
@@ -164,3 +165,4 @@ Header: logo, four links (`aria-current="page"` on the active one, underline, no
 - **Do** print one part of a page through `.print-region` + `html.print-isolate` (removed on `afterprint` and on unmount), never by printing the whole screen: a desk page holds other customers' names.
 - **Do** freeze a form while it is being sent (`<fieldset disabled>`, no step changes) and show the receipt from what was sent, not from the live form.
 - **Do** derive anything that two screens must agree on (which clauses apply, the fee text) from one shared function, not from two similar rules.
+- **Do** show a signed agreement from the stored text, and render a typed signature from the stored signer name: never rebuild what was signed from today's settings (a rebuild for an old record is labelled as one).

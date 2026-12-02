@@ -1,12 +1,16 @@
 // Route-level characterisation of /api/intakes and /api/intakes/[id] (replaces the Phase 0
 // curl script, except what only real HTTP shows: Set-Cookie text, rewrites, X-Robots-Tag).
 import { describe, expect, test } from "vitest";
+import { createHash } from "node:crypto";
 import { newDemoSid } from "@/server/demo-sid";
-import type { IntakeRecord } from "@/lib/types";
+import type { IntakeDTO } from "@/shared/api/dto";
+import { AGREEMENT_VERSION } from "@/shared/agreement";
 import { setRequestHeaders } from "../helpers/fake-next-headers";
-import { BIG_IMAGE_BODY, validIntakeBody } from "../helpers/fixtures";
+import { BIG_IMAGE_BODY, FIXTURE_POLICY, validIntakeBody } from "../helpers/fixtures";
 import { call, jsonRequest, newVisitor, streamRequest, type FakeVisitor } from "../helpers/visitor";
-import { intakeById, intakes, salon } from "./routes";
+import { intakeById, intakes, salon, verifyVaccine } from "./routes";
+
+type IntakeRecord = IntakeDTO;
 
 const SEEDS = ["cs-101:pending", "cs-102:approved", "cs-103:quiet_slot"];
 
@@ -63,13 +67,14 @@ describe("intakes API", () => {
     expect(anon.setCalls).toEqual([]);
   });
 
-  test("2. POST returns only id/status/createdAt and sets one session cookie", async () => {
+  test("2. POST returns only id/status/createdAt/waiver and sets one session cookie", async () => {
     const a = newVisitor();
     const res = await create(a);
     expect(res.status).toBe(201);
     const body = await res.json();
     expect(Object.keys(body)).toEqual(["intake"]);
-    expect(Object.keys(body.intake).sort()).toEqual(["createdAt", "id", "status"]);
+    expect(Object.keys(body.intake).sort()).toEqual(["createdAt", "id", "status", "waiver"]);
+    expect(Object.keys(body.intake.waiver).sort()).toEqual(["agreementSha256", "agreementVersion", "signedByName"]);
     expect(body.intake.id).toMatch(/^cs-[a-z0-9]{10}$/);
     expect(body.intake.status).toBe("call_needed");
     expect(Number.isNaN(Date.parse(body.intake.createdAt))).toBe(false);
@@ -137,10 +142,20 @@ describe("intakes API", () => {
     const record = (await list(a)).find((i) => i.id === aid)!;
     expect(record.assessment.mattingRisk).toBe("high");
     expect(record.assessment.estimatedPriceMinCAD).toBe(185);
-    expect(record.vaccine.status).toBe("expiring_soon");
-    expect(record.vaccine.providerUsed).toBe("demo");
+    // A1: the body's vaccine claim (dates, status, provider) is not a verification: nothing of it is stored.
+    expect(record.vaccine).toEqual({
+      status: "missing",
+      clinicName: "",
+      rabiesExpiry: "",
+      dhppExpiry: "",
+      bordetellaExpiry: "",
+      confidence: 0,
+      providerUsed: "demo",
+    });
     expect(record.salonSlug).toBe("kumo-atelier");
     expect(record.waiver.signedAt).toBe(record.createdAt);
+    // The body's waiver.signedByName ("Mallory Liar") is dropped: the signer is the owner.
+    expect(record.waiver.signedByName).toBe("Test Visitor A");
     expect(record).not.toHaveProperty("internalGroomerNote");
   });
 
@@ -192,5 +207,78 @@ describe("intakes API", () => {
       "temperament.medicalNotes"
     );
     expect(v.setCalls).toEqual([]);
+  });
+
+  test("A2 a tampered agreement is 409 and creates no card and no cookie", async () => {
+    const a = newVisitor();
+    const body = validIntakeBody();
+    const waiver = body.waiver as { agreementText: string };
+    waiver.agreementText = waiver.agreementText.replace("48 hours", "4 hours");
+    const err = await expectError(await create(a, body), 409);
+    expect(err.code).toBe("agreement_changed");
+    expect(a.setCalls).toEqual([]);
+    expect(await listIds(a)).toEqual(SEEDS);
+  });
+
+  test("A3 verify, then submit with the id: the card has the server's dates; the same id again is 409", async () => {
+    const a = newVisitor();
+    const verified = await call(a, () => verifyVaccine.POST(jsonRequest("POST", "/api/v1/verify-vaccine", {})));
+    expect(verified.status).toBe(200);
+    const { vaccine, verification } = await verified.json();
+    expect(verification.id).toMatch(/^vv-[0-9a-f]{32}$/);
+
+    const body = validIntakeBody({ vaccineVerificationId: verification.id });
+    const res = await create(a, body);
+    expect(res.status).toBe(201);
+    const id = (await res.json()).intake.id;
+    const card = (await list(a)).find((i) => i.id === id)!;
+    expect(card.vaccine.rabiesExpiry).toBe(vaccine.rabiesExpiry);
+    expect(card.vaccine.confidence).toBe(vaccine.confidence);
+    expect(card.vaccine.clinicName).toBe(vaccine.clinicName);
+    expect(card.vaccine.rabiesExpiry).not.toBe("2020-01-01"); // not the body's lying claim
+    expect(card.vaccine.verifiedAt).toBe(vaccine.verifiedAt);
+    expect(card.vaccine).not.toHaveProperty("verificationId");
+
+    const again = await expectError(await create(a, body), 409);
+    expect(again.code).toBe("vaccine_verification_unavailable");
+    expect((await list(a)).filter((i) => i.vaccine.verifiedAt === vaccine.verifiedAt && !["cs-101", "cs-102", "cs-103"].includes(i.id))).toHaveLength(1);
+  });
+
+  test("A4 a verification id from another visitor is 409 and stores nothing", async () => {
+    const a = newVisitor();
+    const b = newVisitor();
+    const verified = await call(a, () => verifyVaccine.POST(jsonRequest("POST", "/api/v1/verify-vaccine", {})));
+    const { verification } = await verified.json();
+    const err = await expectError(await create(b, validIntakeBody({ vaccineVerificationId: verification.id })), 409);
+    expect(err.code).toBe("vaccine_verification_unavailable");
+    expect(b.setCalls).toEqual([]);
+    expect(await listIds(b)).toEqual(SEEDS);
+  });
+
+  test("A5 the created response carries the version and hash; the list returns the stored text, ok", async () => {
+    const a = newVisitor();
+    const body = validIntakeBody({ clientLocale: "zh" });
+    const res = await create(a, body);
+    const created = (await res.json()).intake;
+    const text = (body.waiver as { agreementText: string }).agreementText;
+    const sha = createHash("sha256").update(text, "utf8").digest("hex");
+    expect(created.waiver).toEqual({ signedByName: "Test Visitor A", agreementVersion: AGREEMENT_VERSION, agreementSha256: sha });
+    const card = (await list(a)).find((i) => i.id === created.id)!;
+    expect(card.waiver.agreementText).toBe(text);
+    expect(card.waiver.agreementLocale).toBe("zh");
+    expect(card.waiver.agreementCheck).toBe("ok");
+    // The seed cards carry stored agreements too.
+    expect((await list(null)).map((i) => i.waiver.agreementCheck)).toEqual(["ok", "ok", "ok"]);
+  });
+
+  test("A7 a policy change after the page loaded: old terms are 409; the new terms are 201 and stored", async () => {
+    const a = newVisitor();
+    expect((await call(a, () => salon.PUT(jsonRequest("PUT", "/api/salon", { cancellationHours: 24 })))).status).toBe(200);
+    expect((await expectError(await create(a), 409)).code).toBe("agreement_changed");
+    const res = await create(a, validIntakeBody({}, { ...FIXTURE_POLICY, cancellationHours: 24 }));
+    expect(res.status).toBe(201);
+    const id = (await res.json()).intake.id;
+    const card = (await list(a)).find((i) => i.id === id)!;
+    expect(card.waiver.agreementText).toContain("at least 24 hours notice");
   });
 });

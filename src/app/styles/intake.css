@@ -366,26 +366,6 @@
   pointer-events: none;
 }
 
-.sig-typed {
-  display: flex;
-  align-items: center;
-  min-height: 84px;
-  padding: 0 var(--space-5);
-  border-radius: var(--radius-sm);
-  border: 1px dashed var(--border-strong);
-  background: var(--bg-surface);
-  font-family: Georgia, "Times New Roman", cursive, serif;
-  font-style: italic;
-  font-size: var(--text-page);
-  color: var(--ink-primary);
-  overflow-wrap: anywhere;
-}
-
-.sig-typed.is-empty {
-  color: var(--ink-muted);
-  font-size: var(--text-body);
-}
-
 .sig-canvas {
   width: 100%;
   height: 150px;

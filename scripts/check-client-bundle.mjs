@@ -12,6 +12,7 @@ const FORBIDDEN = [
   "app.demo_sandboxes",
   "app.sessions",
   "app.users",
+  "app.vaccine_verifications",
   "SUPABASE_URL",
   "SUPABASE_PUBLISHABLE_KEY",
   "/auth/v1/",

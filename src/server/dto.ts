@@ -2,6 +2,11 @@
 // (a storage path, a salon id) is not sent to the browser unless it is added here on purpose.
 import type { IntakeRecord, LocalizedText, SalonConfig } from "@/lib/types";
 import type { IntakeCreatedResponse, IntakeDTO, SalonDTO } from "@/shared/api/dto";
+import { checkAgreement } from "./agreement";
+
+/** `{ [key]: value }` only when the value is defined: an older record's JSON gains no new keys. */
+const optional = <K extends string, V>(key: K, value: V | undefined) =>
+  (value !== undefined ? { [key]: value } : {}) as Partial<Record<K, V>>;
 
 const localized = (t: LocalizedText): LocalizedText => ({ en: t.en, zh: t.zh, ja: t.ja, ko: t.ko });
 
@@ -62,6 +67,8 @@ export function toIntakeDTO(r: IntakeRecord): IntakeDTO {
       bordetellaExpiry: r.vaccine.bordetellaExpiry,
       confidence: r.vaccine.confidence,
       providerUsed: r.vaccine.providerUsed,
+      ...optional("verifiedAt", r.vaccine.verifiedAt),
+      // vaccine.verificationId is never sent.
     },
     waiver: {
       signedByName: r.waiver.signedByName,
@@ -70,13 +77,28 @@ export function toIntakeDTO(r: IntakeRecord): IntakeDTO {
       acceptedMattingClause: r.waiver.acceptedMattingClause,
       acceptedSeniorClause: r.waiver.acceptedSeniorClause,
       acceptedCancellationClause: r.waiver.acceptedCancellationClause,
+      ...optional("signatureMethod", r.waiver.signatureMethod),
+      ...optional("agreementText", r.waiver.agreementText),
+      ...optional("agreementVersion", r.waiver.agreementVersion),
+      ...optional("agreementLocale", r.waiver.agreementLocale),
+      ...optional("agreementSha256", r.waiver.agreementSha256),
+      agreementCheck: checkAgreement(r.waiver),
     },
     ...(r.internalGroomerNote !== undefined ? { internalGroomerNote: r.internalGroomerNote } : {}),
   };
 }
 
 export function toIntakeCreatedDTO(r: IntakeRecord): IntakeCreatedResponse["intake"] {
-  return { id: r.id, status: r.status, createdAt: r.createdAt };
+  return {
+    id: r.id,
+    status: r.status,
+    createdAt: r.createdAt,
+    waiver: {
+      signedByName: r.waiver.signedByName,
+      agreementVersion: r.waiver.agreementVersion ?? "",
+      agreementSha256: r.waiver.agreementSha256 ?? "",
+    },
+  };
 }
 
 export function toSalonDTO(s: SalonConfig): SalonDTO {

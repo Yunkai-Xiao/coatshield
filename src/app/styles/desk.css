@@ -150,7 +150,7 @@
   font-size: var(--text-ui);
 }
 
-/* The regenerated signed agreement, shown under "View signed agreement". */
+/* The signed agreement (stored text, or a labelled rebuild), shown under "View signed agreement". */
 .signed-doc {
   padding: var(--space-4);
   border-radius: var(--radius-md);
@@ -161,6 +161,13 @@
   line-height: 1.65;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+/* Text a person signed is body copy: full body size on a phone, as on the intake. */
+@media (max-width: 640px) {
+  .signed-doc {
+    font-size: var(--text-body);
+  }
 }
 
 /* Settings tab: policies form and share link side by side. */

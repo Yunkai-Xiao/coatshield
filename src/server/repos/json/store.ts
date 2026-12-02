@@ -14,9 +14,15 @@ import path from "path";
 import { IntakeRecord, IntakeStatus, SalonConfig } from "@/lib/types";
 import { DEMO_TTL_MS, parseDemoSid } from "@/server/demo-sid";
 import { serverEnv } from "@/server/config/env";
-import { MAX_INTAKES_PER_SANDBOX, MAX_SANDBOXES } from "@/server/demo/limits";
+import {
+  MAX_INTAKES_PER_SANDBOX,
+  MAX_SANDBOXES,
+  MAX_VERIFICATIONS_PER_SANDBOX,
+} from "@/server/demo/limits";
+import { vaccineVerificationUnavailable } from "@/server/errors";
 import { DEMO_SALON as DEFAULT_SALON, DEMO_SEED_INTAKES as SEED_INTAKES } from "@/server/demo/seed-data";
 import { pickPolicyFields, type SalonPolicyUpdate } from "@/shared/schemas/salon";
+import type { VaccineVerification } from "../types";
 
 interface SeedPatch {
   status?: IntakeStatus;
@@ -30,7 +36,11 @@ interface Sandbox {
   salon: SalonPolicyUpdate;
   intakes: IntakeRecord[];
   seedPatches: Record<string, SeedPatch>;
+  /** Server-issued vaccine verifications, newest first. Absent in files written before F1. */
+  vaccineVerifications?: StoredVerification[];
 }
+
+type StoredVerification = VaccineVerification & { consumedBy?: string };
 
 interface StoreData {
   version: 3;
@@ -209,9 +219,60 @@ export function isKnownIntakeId(sid: string | null, id: string): boolean {
   return listIntakes(sid).some((intake) => intake.id === id);
 }
 
-export function addIntake(sid: string, record: IntakeRecord): IntakeRecord {
+function usableVerification(
+  sandbox: Sandbox | undefined,
+  id: string,
+  now: Date
+): StoredVerification | null {
+  const v = (sandbox?.vaccineVerifications ?? []).find((x) => x.id === id);
+  return v && !v.consumedBy && Date.parse(v.expiresAt) > now.getTime() ? v : null;
+}
+
+/** Drops used and expired verifications and keeps the newest few. */
+function pruneVerifications(sandbox: Sandbox, now: Date): void {
+  if (!sandbox.vaccineVerifications) return;
+  sandbox.vaccineVerifications = sandbox.vaccineVerifications
+    .filter((v) => !v.consumedBy && Date.parse(v.expiresAt) > now.getTime())
+    .slice(0, MAX_VERIFICATIONS_PER_SANDBOX);
+}
+
+export function issueVaccineVerification(sid: string, verification: VaccineVerification): void {
   const data = load();
   const sandbox = createSandbox(data, sid);
+  sandbox.vaccineVerifications = [verification, ...(sandbox.vaccineVerifications ?? [])];
+  // Pruned against the check's own issue time: the caller's clock, not this host's.
+  pruneVerifications(sandbox, new Date(verification.issuedAt));
+  sandbox.updatedAt = Date.now();
+  save(data, sid);
+}
+
+export function findVaccineVerification(
+  sid: string | null,
+  id: string,
+  now: Date
+): VaccineVerification | null {
+  const v = usableVerification(getSandbox(load(), sid), id, now);
+  if (!v) return null;
+  return { id: v.id, issuedAt: v.issuedAt, expiresAt: v.expiresAt, result: v.result };
+}
+
+/**
+ * With `consumeVerificationId`, the verification is checked and marked used in the same
+ * load → save pass that stores the record; when it cannot be used, nothing is saved.
+ */
+export function addIntake(
+  sid: string,
+  record: IntakeRecord,
+  consume?: { verificationId: string; now: Date }
+): IntakeRecord {
+  const data = load();
+  if (consume) {
+    const v = usableVerification(getSandbox(data, sid), consume.verificationId, consume.now);
+    if (!v) throw vaccineVerificationUnavailable();
+    v.consumedBy = record.id;
+  }
+  const sandbox = createSandbox(data, sid);
+  pruneVerifications(sandbox, consume?.now ?? new Date());
   sandbox.intakes = [record, ...sandbox.intakes].slice(0, MAX_INTAKES_PER_SANDBOX);
   sandbox.updatedAt = Date.now();
   save(data, sid);

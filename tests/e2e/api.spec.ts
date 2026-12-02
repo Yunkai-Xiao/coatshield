@@ -86,7 +86,10 @@ test("the six legacy /api paths answer like /api/v1", async ({ request }) => {
   for (const path of ["/api/verify-vaccine", "/api/v1/verify-vaccine"]) {
     const res = await request.post(path, { data: {}, ...NO_REDIRECTS });
     expect(res.status()).toBe(200);
-    expect((await res.json()).vaccine.providerUsed).toBe("demo");
+    const verified = await res.json();
+    expect(verified.vaccine.providerUsed).toBe("demo");
+    // F1: the check is stored server-side; the id is what an intake references.
+    expect(verified.verification.id).toMatch(/^vv-[0-9a-f]{32}$/);
   }
 
   for (const path of ["/api/detect-breed", "/api/v1/detect-breed"]) {

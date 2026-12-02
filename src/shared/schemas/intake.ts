@@ -3,13 +3,15 @@ import type { AIProviderMode, VaccineRecord } from "@/lib/types";
 import {
   BreedLabelSchema,
   BrushFrequencySchema,
+  exactText,
   IMAGE_LIMITS,
   imageDataUrl,
   IsoDateSchema,
   LocaleSchema,
   text,
 } from "./common";
-import { seniorClauseApplies } from "../intake-rules";
+import { AGREEMENT_MAX_CHARS } from "../agreement";
+import { seniorClauseApplies, vaccineStatusOn } from "../intake-rules";
 
 export const SAMPLE_PHOTO_PATHS = ["/images/boba.jpg", "/images/mochi.jpg", "/images/yuzu.jpg"] as const;
 
@@ -43,7 +45,7 @@ export const StyleSpecInputSchema = z.object({
 const OptionalIsoDate = z.union([IsoDateSchema, z.literal("")]);
 
 export const VaccineClaimSchema = z.object({
-  status: z.enum(["verified", "expiring_soon", "missing"]),
+  status: z.enum(["verified", "expiring_soon", "expired", "missing"]),
   clinicName: text(120),
   rabiesExpiry: OptionalIsoDate,
   dhppExpiry: OptionalIsoDate,
@@ -54,13 +56,35 @@ export const VaccineClaimSchema = z.object({
 });
 export type VaccineClaim = z.infer<typeof VaccineClaimSchema>;
 
-export const WaiverInputSchema = z.object({
-  signedByName: text(80, 1),
-  signatureDataUrl: imageDataUrl(IMAGE_LIMITS.signatureChars, ["png"]),
+/** Id of a server-issued vaccine verification (`POST /api/v1/verify-vaccine`). */
+export const VaccineVerificationIdSchema = z.string().regex(/^vv-[0-9a-f]{32}$/);
+
+const WaiverConsentShape = {
   acceptedMattingClause: z.literal(true),
   acceptedCancellationClause: z.literal(true),
   acceptedSeniorClause: z.boolean(),
-});
+  /** The agreement the page showed: checked against the server's rebuild, never stored as sent. */
+  agreementVersion: text(40, 1),
+  agreementText: exactText(AGREEMENT_MAX_CHARS),
+};
+
+/**
+ * The signature part of an intake. There is no signer name: the server records the intake's owner
+ * name (a `signedByName` sent by a client is dropped). A typed signature is that name, so it
+ * carries no image.
+ */
+export const WaiverInputSchema = z.discriminatedUnion("signatureMethod", [
+  z.object({
+    signatureMethod: z.literal("drawn"),
+    signatureDataUrl: imageDataUrl(IMAGE_LIMITS.signatureChars, ["png"]),
+    ...WaiverConsentShape,
+  }),
+  z.object({
+    signatureMethod: z.literal("typed"),
+    signatureDataUrl: z.literal("").optional(),
+    ...WaiverConsentShape,
+  }),
+]);
 
 export const CoatPhotoSchema = z.union([
   z.enum(SAMPLE_PHOTO_PATHS),
@@ -68,8 +92,8 @@ export const CoatPhotoSchema = z.union([
 ]);
 
 /**
- * Body of POST /api/intakes. A plain object schema, so unknown keys sent by the
- * client (for example `assessment` or `salonSlug`) are dropped, never stored.
+ * Body of POST /api/intakes. A plain object schema, so unknown keys sent by the client (for example
+ * `vaccine`, `assessment`, `salonSlug` or `waiver.signedByName`) are dropped, never stored.
  */
 export const CreateIntakeRequestSchema = z.object({
   clientLocale: LocaleSchema,
@@ -83,7 +107,7 @@ export const CreateIntakeRequestSchema = z.object({
   coatPhotoUrl: CoatPhotoSchema,
   temperament: TemperamentSchema,
   styleSpec: StyleSpecInputSchema,
-  vaccine: VaccineClaimSchema.optional(),
+  vaccineVerificationId: VaccineVerificationIdSchema.optional(),
   waiver: WaiverInputSchema,
 }).superRefine((body, ctx) => {
   const applies = seniorClauseApplies({ isSenior: body.temperament.isSenior, petAgeYears: body.petAgeYears });
@@ -108,8 +132,6 @@ export const PatchIntakeRequestSchema = z
 
 export const IntakeIdSchema = z.string().regex(/^cs-[a-z0-9]{1,16}$/);
 
-const EXPIRING_WINDOW_DAYS = 30;
-
 /**
  * The server's view of a vaccine record. The status is derived from the dates,
  * never taken from the client; the provider is the server's own.
@@ -130,15 +152,11 @@ export function normalizeVaccine(
   };
   if (!claim) return missing;
 
-  const dates = [claim.rabiesExpiry, claim.dhppExpiry, claim.bordetellaExpiry];
-  if (dates.some((d) => !d || !IsoDateSchema.safeParse(d).success)) return missing;
-
-  const startOfToday = Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate());
-  const threshold = startOfToday + EXPIRING_WINDOW_DAYS * 24 * 60 * 60 * 1000;
-  const earliest = Math.min(...dates.map((d) => Date.parse(`${d}T00:00:00Z`)));
+  const status = vaccineStatusOn(claim, today);
+  if (status === "missing") return missing;
 
   return {
-    status: earliest < threshold ? "expiring_soon" : "verified",
+    status,
     clinicName: claim.clinicName,
     rabiesExpiry: claim.rabiesExpiry,
     dhppExpiry: claim.dhppExpiry,

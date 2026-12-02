@@ -9,11 +9,16 @@
 import type { ISql, Sql } from "postgres";
 import type { SalonConfig } from "@/lib/types";
 import { parseDemoSid } from "@/server/demo-sid";
-import { sessionExpired } from "@/server/errors";
-import { MAX_INTAKES_PER_SANDBOX, MAX_SANDBOXES, PG_DEMO_MAX_BYTES } from "@/server/demo/limits";
+import { sessionExpired, vaccineVerificationUnavailable } from "@/server/errors";
+import {
+  MAX_INTAKES_PER_SANDBOX,
+  MAX_SANDBOXES,
+  MAX_VERIFICATIONS_PER_SANDBOX,
+  PG_DEMO_MAX_BYTES,
+} from "@/server/demo/limits";
 import { errorFields, logEvent } from "@/server/log";
 import { pickPolicyFields, type SalonPolicyUpdate } from "@/shared/schemas/salon";
-import type { ReadScope, Repos } from "../types";
+import type { ReadScope, Repos, VaccineVerification } from "../types";
 import { guard } from "./errors";
 import {
   INTAKE_DATA_COLUMNS,
@@ -40,6 +45,13 @@ export interface PostgresReposOptions {
 }
 
 type IntakeRow = IntakeDataRow & { salon_slug: string };
+
+interface VerificationRow {
+  id: string;
+  result: VaccineVerification["result"];
+  issued_at: Date;
+  expires_at: Date;
+}
 
 /** At most this many evictions after one write (the byte ceiling). */
 const MAX_EVICTION_ROUNDS = 25;
@@ -226,10 +238,26 @@ export function createPostgresRepos(opts: PostgresReposOptions): Repos {
           return rows.length === 1;
         }, { retry: true }),
 
-      add: (scope, record) =>
+      add: (scope, record, options) =>
         guard(async () => {
           const key = await sql.begin(async (tx) => {
             const key = await ensureSandbox(tx, scope.sandboxId);
+            if (options?.consumeVerificationId) {
+              // Marked used in the same transaction as the insert: a refused or failed insert
+              // leaves it usable, and two submissions racing for it cannot both succeed.
+              const now = options.now ?? new Date();
+              const used = await tx`
+                update app.vaccine_verifications
+                set consumed_at = clock_timestamp(), consumed_by_public_id = ${record.id}
+                where id = ${options.consumeVerificationId}
+                  and salon_id = ${salonId}
+                  and sandbox_id = ${key}
+                  and consumed_at is null
+                  and expires_at > greatest(${now}::timestamptz, clock_timestamp())
+                returning 1
+              `;
+              if (used.length !== 1) throw vaccineVerificationUnavailable();
+            }
             const row = { ...intakeToRow(record), salon_id: salonId, sandbox_id: key, source: "intake_form" };
             await tx`insert into app.intakes ${tx(row)}`;
             // Newest cards win: the same cap as the JSON store.
@@ -319,6 +347,71 @@ export function createPostgresRepos(opts: PostgresReposOptions): Repos {
           await enforceByteCeiling(key);
           return salon;
         }, { retry: false }),
+    },
+
+    vaccineVerifications: {
+      issue: (scope, verification) =>
+        guard(async () => {
+          const key = await sql.begin(async (tx) => {
+            const key = await ensureSandbox(tx, scope.sandboxId);
+            await tx`
+              insert into app.vaccine_verifications
+                (id, salon_id, sandbox_id, result, issued_at, expires_at)
+              values (
+                ${verification.id}, ${salonId}, ${key}, ${tx.json(verification.result)},
+                ${new Date(verification.issuedAt)}, ${new Date(verification.expiresAt)}
+              )
+            `;
+            // The sandbox keeps its newest few; an intake can reference only one.
+            await tx`
+              delete from app.vaccine_verifications
+              where id in (
+                select id from app.vaccine_verifications
+                where sandbox_id = ${key}
+                order by issued_at desc, id desc
+                offset ${MAX_VERIFICATIONS_PER_SANDBOX}
+              )
+            `;
+            await touch(tx, key);
+            return key;
+          });
+          // A check can be a visitor's first write, which copies the seed cards (as add does).
+          await enforceByteCeiling(key);
+        }, { retry: false }),
+
+      find: (scope, id, now) =>
+        guard(async () => {
+          const key = liveKey(scope);
+          if (key === null) return null;
+          const rows = await sql<VerificationRow[]>`
+            select v.id, v.result, v.issued_at, v.expires_at
+            from app.vaccine_verifications v
+            where v.id = ${id}
+              and v.salon_id = ${salonId}
+              and v.sandbox_id = ${key}
+              and v.consumed_at is null
+              and v.expires_at > ${now}
+              and exists (
+                select 1 from app.demo_sandboxes d
+                where d.id = v.sandbox_id and d.salon_id = ${salonId} and d.expires_at > now()
+              )
+          `;
+          if (rows.length !== 1) return null;
+          const r = rows[0];
+          return {
+            id: r.id,
+            issuedAt: r.issued_at.toISOString(),
+            expiresAt: r.expires_at.toISOString(),
+            result: {
+              clinicName: r.result.clinicName,
+              rabiesExpiry: r.result.rabiesExpiry,
+              dhppExpiry: r.result.dhppExpiry,
+              bordetellaExpiry: r.result.bordetellaExpiry,
+              confidence: r.result.confidence,
+              providerUsed: r.result.providerUsed,
+            },
+          };
+        }, { retry: true }),
     },
   };
 }

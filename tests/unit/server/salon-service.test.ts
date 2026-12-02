@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { AGREEMENT_VERSION } from "@/shared/agreement";
 import { createMemoryRepos } from "@/server/repos/memory";
 import { createSalonService, roundPolicy } from "@/server/services/salon";
 import {
@@ -62,6 +63,7 @@ describe("salon service", () => {
     expect(await service.get(fakeSession(null, log))).toEqual({
       salon: TEST_SALON,
       activeProvider: "anthropic",
+      agreementVersion: AGREEMENT_VERSION,
     });
     expect(log).toEqual(["session.read"]);
   });
