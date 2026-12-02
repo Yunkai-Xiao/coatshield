@@ -1,7 +1,7 @@
 // Site-wide SEO constants. No "use client" and no Node-only imports: used by server
 // components, metadata routes and route handlers alike.
 
-export const SITE_NAME = "CoatShield";
+export const SITE_NAME = "GroomShield";
 
 function resolveSiteUrl(): string {
   const explicit = process.env.NEXT_PUBLIC_SITE_URL;
@@ -34,7 +34,7 @@ export function absoluteUrl(path: string): string {
 }
 
 /**
- * The single source for platform names in marketing copy. CoatShield is used alongside
+ * The single source for platform names in marketing copy. GroomShield is used alongside
  * these products as a separate link; there is no data sync or official integration.
  */
 export const PLATFORMS = ["MoeGo", "Square Appointments", "Vagaro", "Gingr", "Setmore"] as const;

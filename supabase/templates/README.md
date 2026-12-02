@@ -8,7 +8,7 @@ The owner pastes these into the Supabase dashboard. Nothing in the repo deploys 
 
 | Dashboard template (Authentication → Emails → Templates) | File | Subject |
 | :--- | :--- | :--- |
-| **Magic Link** | `magic-link.html` | `Your CoatShield sign-in link / 登录链接 / ログインリンク / 로그인 링크` |
+| **Magic Link** | `magic-link.html` | `Your GroomShield sign-in link / 登录链接 / ログインリンク / 로그인 링크` |
 | **Confirm signup** | `confirm-signup.html` | the same subject |
 
 Paste both. Supabase's docs say passwordless sign-in uses the Magic Link template. They do not say which template a brand-new address gets when "Confirm email" is on, so the Confirm signup template carries the same link and code.

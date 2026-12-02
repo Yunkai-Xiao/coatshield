@@ -1,6 +1,6 @@
 # Engineering & Product Handoff: Remaining Work & Next-Step Roadmap
 
-> **Purpose:** Complete handoff guide for the next engineer / collaborator taking over **CoatShield** (`https://github.com/Yunkai-Xiao/coatshield` · live at [https://coatshield.vercel.app](https://coatshield.vercel.app)).
+> **Purpose:** Complete handoff guide for the next engineer / collaborator taking over **GroomShield** (`https://github.com/Yunkai-Xiao/coatshield` · live at [https://coatshield.vercel.app](https://coatshield.vercel.app)).
 
 ---
 
@@ -189,7 +189,7 @@ Because the go-to-market strategy avoids cold door-to-door sales, inbound discov
   - Allow indexing on `/`, `/waiver-generator`, and `/templates/*`; set `robots: { index: false }` on `/dashboard` and `/intake/*` client submissions.
   - Add OpenGraph social preview images.
 - [x] **`public/llms.txt` + JSON-LD Schema (`SoftwareApplication` & `FAQPage`):**
-  - Explicitly state in structured schema & `/llms.txt` that CoatShield provides:
+  - Explicitly state in structured schema & `/llms.txt` that GroomShield provides:
     1. Free 4-language (`EN/中文/日本語/한국어`) Dog Grooming Matting & Cancellation Waiver Generator,
     2. Pre-groom photo coat/matting check & vaccine OCR, and
     3. Drop-in compatibility alongside **MoeGo, Square Appointments, Vagaro, Setmore, and Gingr**.
@@ -200,9 +200,11 @@ Because the go-to-market strategy avoids cold door-to-door sales, inbound discov
     - `/templates/dog-grooming-48-hour-cancellation-policy`
     - `/templates/bilingual-chinese-english-pet-grooming-waiver` (*low competition, high conversion in Vancouver, Toronto, LA, SF, NYC*).
 
+- [ ] **Custom domain:** buy groomshield.com and migrate (owner follow-up in [`docs/plans/2026-12-02-rename-groomshield.md`](./plans/2026-12-02-rename-groomshield.md)).
+
 ---
 
 ### Priority 5 — Booking Software Plugin & Billing (Phase 2+)
-- [ ] **Chrome Extension ("Calendar Overlay"):** Inject CoatShield status badges (`+45m Demat`, `Vax Verified`, `4-Lang Spec`) onto **MoeGo / Vagaro / Gingr** web calendar cards by matching client phone number.
+- [ ] **Chrome Extension ("Calendar Overlay"):** Inject GroomShield status badges (`+45m Demat`, `Vax Verified`, `4-Lang Spec`) onto **MoeGo / Vagaro / Gingr** web calendar cards by matching client phone number.
 - [ ] **Square Appointments Webhook Integration:** Listen to `booking.created` → auto-SMS `/intake/[slug]?booking_id=...` → write the completed Prep Summary back into the Square Appointment Note.
 - [ ] **Stripe Subscription Billing:** Free tier (`Waiver Generator` + 15 intakes/mo) → Pro Salon tier ($49–$79 CAD/mo unlimited intakes, custom logo, SMS alerts).

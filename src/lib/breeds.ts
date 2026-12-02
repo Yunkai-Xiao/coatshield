@@ -430,7 +430,7 @@ const DIRECT_IMAGENET_RULES: Array<{
 
 /**
  * Maps ImageNet-1K top softmax predictions (on a cropped pet bounding box) +
- * scene scale cues into CoatShield's 25 grooming breed categories.
+ * scene scale cues into GroomShield's 25 grooming breed categories.
  */
 export function mapClassificationsToBreedCandidates(
   preds: BreedClassificationInput[],

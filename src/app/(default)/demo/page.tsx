@@ -22,6 +22,7 @@ import { DemoBanner } from "@/components/DemoBanner";
 import { apiPaths } from "@/shared/api/paths";
 import { LOCALE_FULL_NAMES, LOCALE_LABELS, STYLE_PRESET_LABELS } from "@/lib/i18n";
 import { generateSalonWaiverDocument } from "@/lib/waiver-template";
+import { absoluteUrl } from "@/lib/seo/site";
 import {
   AIProviderMode,
   IntakeRecord,
@@ -107,7 +108,7 @@ function DashboardContent() {
 
   const intakeShareUrl = useMemo(() => {
     if (typeof window === "undefined") {
-      return `https://coatshield.app/intake/${salon?.slug || "kumo-atelier"}`;
+      return absoluteUrl(`/intake/${salon?.slug || "kumo-atelier"}`);
     }
     return `${window.location.origin}/intake/${salon?.slug || "kumo-atelier"}`;
   }, [salon?.slug]);

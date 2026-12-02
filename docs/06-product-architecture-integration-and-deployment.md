@@ -1,12 +1,12 @@
-# CoatShield Architecture: Booking Software Integration, UX Separation, AI Costs & Deployment
+# GroomShield Architecture: Booking Software Integration, UX Separation, AI Costs & Deployment
 
-> **Summary:** Captures all product design refinements, integration architecture for existing salon software, AI unit economics, and production deployment details for CoatShield.
+> **Summary:** Captures all product design refinements, integration architecture for existing salon software, AI unit economics, and production deployment details for GroomShield.
 
 ---
 
-## 1. How CoatShield Integrates With Existing Booking Software ("Plugin Strategy")
+## 1. How GroomShield Integrates With Existing Booking Software ("Plugin Strategy")
 
-Salons rarely want to rip out **MoeGo**, **Square Appointments**, **Vagaro**, **Setmore**, or **Gingr**. CoatShield integrates alongside them in three progressive layers:
+Salons rarely want to rip out **MoeGo**, **Square Appointments**, **Vagaro**, **Setmore**, or **Gingr**. GroomShield integrates alongside them in three progressive layers:
 
 ### Layer 1: Zero-Code "Smart Link" Drop-In (Works Today with 100% of Salons)
 * Every salon gets a clean, white-labeled URL (e.g., `/intake/kumo-atelier?booking_id=...`) + printable counter QR code.
@@ -16,13 +16,13 @@ Salons rarely want to rip out **MoeGo**, **Square Appointments**, **Vagaro**, **
 * Zero API keys or IT setup needed by the shop owner.
 
 ### Layer 2: Browser Extension "Calendar Overlay" (Best "Plugin" UX for MoeGo & Web Calendars)
-* Because closed SaaS tools like MoeGo restrict public write APIs on lower plans, the highest-leverage next engineering step is a lightweight **CoatShield Chrome/Edge Extension** for the salon's front-desk computer/tablet:
+* Because closed SaaS tools like MoeGo restrict public write APIs on lower plans, the highest-leverage next engineering step is a lightweight **GroomShield Chrome/Edge Extension** for the salon's front-desk computer/tablet:
   - Reads the client phone number or pet name visible on the open **MoeGo / Vagaro / Gingr / DaySmart** calendar screen.
-  - Injects a compact **CoatShield Prep Pill** right next to the appointment (`🔴 HIGH MAT +45m`, `🟢 Vax Verified`, `🇯🇵/🇨🇳 Translated Spec`) and opens the full CoatShield slide-over drawer in one click—feeling 100% native inside their existing calendar.
+  - Injects a compact **GroomShield Prep Pill** right next to the appointment (`🔴 HIGH MAT +45m`, `🟢 Vax Verified`, `🇯🇵/🇨🇳 Translated Spec`) and opens the full GroomShield slide-over drawer in one click—feeling 100% native inside their existing calendar.
 
 ### Layer 3: Official Webhooks & Sync (Square Appointments, Acuity, Zapier)
 * **Square Appointments** offers free, open OAuth + Webhooks (`booking.created`, `booking.updated`) and Customer Custom Attributes:
-  - When a booking is created in Square → CoatShield automatically texts the white-labeled intake link → once signed, CoatShield writes the **Estimated Duration Buffer, Vaccine Expiry, and Translated Cut Recipe** straight back into the Square Appointment Note!
+  - When a booking is created in Square → GroomShield automatically texts the white-labeled intake link → once signed, GroomShield writes the **Estimated Duration Buffer, Vaccine Expiry, and Translated Cut Recipe** straight back into the Square Appointment Note!
 
 ---
 
@@ -52,8 +52,8 @@ Showing a pet parent a bright red **`HIGH MATTING RISK`** badge or blunt staff t
 ### Solution Built
 | Surface | Audience | Header / Branding | Tone & Information Shown |
 | :--- | :--- | :--- | :--- |
-| **`/intake/[slug]`** | **Pet Parent (Client)** | **100% White-Labeled Salon Header** (`Kumo Pet Atelier · Cambie Village, Vancouver` + `EN/中文/日本語/한국어` toggle only; zero CoatShield SaaS tabs) | **Warm, Zero-Shame Care Guidance:**<br>• High risk → *"Extra-TLC Fluffy Coat / 需要温柔加时护理"* (*"Your stylist will reserve an extra ~45 min of gentle coat-care time..."*)<br>• Moderate → *"Gentle Detangling Care / 建议轻柔顺毛加时"*<br>• Low → *"Plush & Styling-Ready / 毛况极佳 · 适合精致造型"* |
-| **`/dashboard`** | **Groomer & Front-Desk Staff (Private)** | Full **CoatShield** Staff Navigation + Queue Counters | **Blunt Operational & Margin Triage:**<br>• Red `HIGH MATTING RISK` alerts, `+$45m demat` buffer warnings, `#5/#7 Humane Shave-Down` advisories<br>• `Quiet 1-on-1`, `Senior Comfort`, `Dryer Sensitive` flags<br>• 1-click **Stylist Reading Language** translator (`EN / 中文 / 日本語 / 한국어`)<br>• Vaccine OCR status + timestamped e-signature proof |
+| **`/intake/[slug]`** | **Pet Parent (Client)** | **100% White-Labeled Salon Header** (`Kumo Pet Atelier · Cambie Village, Vancouver` + `EN/中文/日本語/한국어` toggle only; zero GroomShield SaaS tabs) | **Warm, Zero-Shame Care Guidance:**<br>• High risk → *"Extra-TLC Fluffy Coat / 需要温柔加时护理"* (*"Your stylist will reserve an extra ~45 min of gentle coat-care time..."*)<br>• Moderate → *"Gentle Detangling Care / 建议轻柔顺毛加时"*<br>• Low → *"Plush & Styling-Ready / 毛况极佳 · 适合精致造型"* |
+| **`/dashboard`** | **Groomer & Front-Desk Staff (Private)** | Full **GroomShield** Staff Navigation + Queue Counters | **Blunt Operational & Margin Triage:**<br>• Red `HIGH MATTING RISK` alerts, `+$45m demat` buffer warnings, `#5/#7 Humane Shave-Down` advisories<br>• `Quiet 1-on-1`, `Senior Comfort`, `Dryer Sensitive` flags<br>• 1-click **Stylist Reading Language** translator (`EN / 中文 / 日本語 / 한국어`)<br>• Vaccine OCR status + timestamped e-signature proof |
 
 ---
 

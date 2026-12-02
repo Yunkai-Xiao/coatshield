@@ -6,9 +6,9 @@ export interface QA {
 }
 
 export interface MarketingContent {
-  /** One sentence, the canonical description of CoatShield (home meta description, JSON-LD, llms.txt). */
+  /** One sentence, the canonical description of GroomShield (home meta description, JSON-LD, llms.txt). */
   entityDescription: string;
-  /** Heading of the "What is CoatShield?" block. */
+  /** Heading of the "What is GroomShield?" block. */
   whatIsTitle: string;
   /** Two short paragraphs, 60–90 English words in total. */
   entityLong: [string, string];

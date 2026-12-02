@@ -8,8 +8,8 @@
 
 To acquire salons online (via SEO, groomer Reddit/Facebook/Xiaohongshu communities, Instagram DM demos, and pet-parent viral loops) without door-to-door sales or ripping out MoeGo/Square:
 
-* **Option 1 — CoatShield: Smart Pre-Groom Photo Intake & Matting Shield (`Selected & Built`)**
-  - A white-labeled 60-second link (`coatshield.app/intake/salon-name`) salons drop into their Instagram bio, Square/MoeGo confirmation SMS, or website.
+* **Option 1 — GroomShield: Smart Pre-Groom Photo Intake & Matting Shield (`Selected & Built`)**
+  - A white-labeled 60-second link (`coatshield.vercel.app/intake/salon-name`) salons drop into their Instagram bio, Square/MoeGo confirmation SMS, or website.
   - Pet parent snaps a coat photo → AI auto-detects breed, estimates coat care/time & transparent price range with warm zero-shame copy, captures 4-language (`EN/中文/日本語/한국어`) Asian Fusion cut notes + anxious/senior flags, runs vaccine OCR, and collects a timestamped e-signature waiver.
   - Paired with a **Free 4-Language Grooming Waiver Generator** (`/waiver-generator`) as an organic SEO/community lead magnet.
 * **Option 2 — Automated Cancellation Backfill & Waitlist Sniper**
@@ -37,10 +37,10 @@ To acquire salons online (via SEO, groomer Reddit/Facebook/Xiaohongshu communiti
 **Winner: Option 1 as the Entry Gate → Expanding Downstream into Option 3**
 
 1. **Owning the "Front Door" & Pet Identity Graph:**
-   - Option 1 sits **upstream** of the appointment. Every new and returning pet parent touches the intake link *before* the groom happens—giving CoatShield the **verified pet profile, coat photo history, breed/weight ground truth, vaccine expiry dates, language preference, and owner contact channel**.
+   - Option 1 sits **upstream** of the appointment. Every new and returning pet parent touches the intake link *before* the groom happens—giving GroomShield the **verified pet profile, coat photo history, breed/weight ground truth, vaccine expiry dates, language preference, and owner contact channel**.
 2. **Built-In B2B2C Viral Loop:**
-   - Every salon using Option 1 sends its CoatShield link to **300–1,000+ local pet parents** (and groomers share the Free Waiver Generator in Facebook/Reddit/Xiaohongshu groomer groups).
-3. **Natural Platform Expansion Path (The CoatShield Master Roadmap):**
+   - Every salon using Option 1 sends its GroomShield link to **300–1,000+ local pet parents** (and groomers share the Free Waiver Generator in Facebook/Reddit/Xiaohongshu groomer groups).
+3. **Natural Platform Expansion Path (The GroomShield Master Roadmap):**
 
 ```mermaid
 flowchart LR
@@ -49,4 +49,4 @@ flowchart LR
     P3 --> P4["Phase 4 (Fintech & Retail)<br/>Card-on-File No-Show Protection +<br/>Table-to-Shelf Retail Checkout"]
 ```
 
-* By starting with **Option 1**, CoatShield captures the **Before Photo + Client Cut Request** before the visit. Adding **Option 3** later becomes effortless: the groomer snaps **1 After Photo + speaks a 10-second voice note** right onto the *same* Prep Card, turning CoatShield into the complete end-to-end **Pet Salon Intelligence Layer** without ever needing to build legacy payroll or hardware POS terminals from scratch.
+* By starting with **Option 1**, GroomShield captures the **Before Photo + Client Cut Request** before the visit. Adding **Option 3** later becomes effortless: the groomer snaps **1 After Photo + speaks a 10-second voice note** right onto the *same* Prep Card, turning GroomShield into the complete end-to-end **Pet Salon Intelligence Layer** without ever needing to build legacy payroll or hardware POS terminals from scratch.

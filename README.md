@@ -1,6 +1,8 @@
-# CoatShield — AI Pre-Groom Intake, Breed Selector & Matting Shield
+# GroomShield — AI Pre-Groom Intake, Breed Selector & Matting Shield
 
 **Live Production App:** [https://coatshield.vercel.app](https://coatshield.vercel.app)
+
+> **Naming:** the product was renamed from CoatShield to GroomShield on 2026-12-01. The repository, Vercel project, production hostname, database names, the `COATSHIELD_DATA_DIR` variable and browser storage keys keep the old `coatshield` identifier on purpose; see [`docs/plans/2026-12-02-rename-groomshield.md`](docs/plans/2026-12-02-rename-groomshield.md).
 
 A full-stack 4-language (`EN` · `中文` · `日本語` · `한국어`) Next.js MVP built for boutique and Asian Fusion pet grooming salons across Vancouver and North America—designed to plug alongside **MoeGo**, **Square Appointments**, **Vagaro**, or **Setmore** without replacing a salon's existing calendar.
 
@@ -62,7 +64,7 @@ Vercel Web Analytics and Speed Insights (free Hobby tier), both enabled in the V
 
 ## Switching From Demo Mode to Live Vision AI
 
-CoatShield works out of the box in **Demo Mode** (`AI_PROVIDER=demo`). To enable live multimodal vision analysis, copy `.env.example` to `.env.local` (or set Environment Variables in Vercel) for any supported provider:
+GroomShield works out of the box in **Demo Mode** (`AI_PROVIDER=demo`). To enable live multimodal vision analysis, copy `.env.example` to `.env.local` (or set Environment Variables in Vercel) for any supported provider:
 
 ```bash
 cp .env.example .env.local

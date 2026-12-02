@@ -2,28 +2,28 @@ import type { MarketingContent } from "./types";
 
 export const en: MarketingContent = {
   entityDescription:
-    "CoatShield is a pre-groom intake link for pet grooming salons: coat photo check, cut notes, vaccine records and e-signed matting and cancellation waivers in four languages.",
-  whatIsTitle: "What is CoatShield?",
+    "GroomShield is a pre-groom intake link for pet grooming salons: coat photo check, cut notes, vaccine records and e-signed matting and cancellation waivers in four languages.",
+  whatIsTitle: "What is GroomShield?",
   entityLong: [
-    "CoatShield is built for boutique and Asian Fusion grooming salons. Before the appointment, the pet owner opens the salon's link, adds a coat photo and cut notes, records vaccines and signs the salon's matting and cancellation agreement.",
-    "The groomer receives one prep card with the matting estimate, extra time, handling notes and the signed waiver, readable in English, Chinese, Japanese or Korean. CoatShield is used next to the salon's existing booking software.",
+    "GroomShield is built for boutique and Asian Fusion grooming salons. Before the appointment, the pet owner opens the salon's link, adds a coat photo and cut notes, records vaccines and signs the salon's matting and cancellation agreement.",
+    "The groomer receives one prep card with the matting estimate, extra time, handling notes and the signed waiver, readable in English, Chinese, Japanese or Korean. GroomShield is used next to the salon's existing booking software.",
   ],
   worksAlongside: {
     title: "Works alongside your booking software",
-    body: "CoatShield is designed as a separate link salons send to clients, next to MoeGo, Square Appointments, Vagaro, Gingr or Setmore; there is no data sync or official integration with these products. Salon accounts are not open yet: today you can try the intake and groomer desk as a public demo.",
+    body: "GroomShield is designed as a separate link salons send to clients, next to MoeGo, Square Appointments, Vagaro, Gingr or Setmore; there is no data sync or official integration with these products. Salon accounts are not open yet: today you can try the intake and groomer desk as a public demo.",
   },
   homeFaq: [
     {
-      q: "What is CoatShield?",
-      a: "CoatShield is a pre-groom intake link for pet grooming salons: coat photo check, cut notes, vaccine records and e-signed matting and cancellation waivers in four languages. It is built for boutique and Asian Fusion grooming salons that want fewer matting surprises and clearer expectations before the dog arrives.",
+      q: "What is GroomShield?",
+      a: "GroomShield is a pre-groom intake link for pet grooming salons: coat photo check, cut notes, vaccine records and e-signed matting and cancellation waivers in four languages. It is built for boutique and Asian Fusion grooming salons that want fewer matting surprises and clearer expectations before the dog arrives.",
     },
     {
-      q: "Does CoatShield replace MoeGo, Square Appointments or Vagaro?",
-      a: "No. CoatShield does not replace your booking software. It is a separate link you send to clients before an appointment, used next to MoeGo, Square Appointments, Vagaro, Gingr and Setmore. There is no data sync or official integration with those products today; booking, payments and reminders stay where they are.",
+      q: "Does GroomShield replace MoeGo, Square Appointments or Vagaro?",
+      a: "No. GroomShield does not replace your booking software. It is a separate link you send to clients before an appointment, used next to MoeGo, Square Appointments, Vagaro, Gingr and Setmore. There is no data sync or official integration with those products today; booking, payments and reminders stay where they are.",
     },
     {
-      q: "Which languages does CoatShield support?",
-      a: "CoatShield supports English, Simplified Chinese, Japanese and Korean. The intake, preset cut styles, prep card and waiver are available in all four, so the pet owner and the groomer can each read them in their own language. Free-text notes are translated automatically only when an AI provider is connected.",
+      q: "Which languages does GroomShield support?",
+      a: "GroomShield supports English, Simplified Chinese, Japanese and Korean. The intake, preset cut styles, prep card and waiver are available in all four, so the pet owner and the groomer can each read them in their own language. Free-text notes are translated automatically only when an AI provider is connected.",
     },
     {
       q: "Is the grooming waiver generator free?",
@@ -31,11 +31,11 @@ export const en: MarketingContent = {
     },
     {
       q: "How does the photo matting check work?",
-      a: "The pet owner uploads a photo of the coat before the appointment. CoatShield returns an estimate of matting risk, likely problem areas and extra time, which the groomer confirms in person at drop-off. It is a planning aid for booking enough time, not a diagnosis.",
+      a: "The pet owner uploads a photo of the coat before the appointment. GroomShield returns an estimate of matting risk, likely problem areas and extra time, which the groomer confirms in person at drop-off. It is a planning aid for booking enough time, not a diagnosis.",
     },
     {
       q: "Is a grooming waiver legally binding?",
-      a: "A grooming waiver documents that the owner was told about matting, shave-downs, senior care and your cancellation policy, and agreed in advance. Whether it is enforceable depends on the law where your salon operates. CoatShield's templates are general information, not legal advice; have them reviewed locally.",
+      a: "A grooming waiver documents that the owner was told about matting, shave-downs, senior care and your cancellation policy, and agreed in advance. Whether it is enforceable depends on the law where your salon operates. GroomShield's templates are general information, not legal advice; have them reviewed locally.",
     },
   ],
   generatorHowTo: {
@@ -70,7 +70,7 @@ export const en: MarketingContent = {
     },
     {
       q: "Can clients sign the waiver online?",
-      a: "The generator produces text only. Online signing is part of the CoatShield intake link: the pet owner reads the salon's agreement in their language and signs it on their phone before the appointment. The demo intake shows how that works.",
+      a: "The generator produces text only. Online signing is part of the GroomShield intake link: the pet owner reads the salon's agreement in their language and signs it on their phone before the appointment. The demo intake shows how that works.",
     },
   ],
   templatesIndex: {
@@ -98,7 +98,7 @@ export const en: MarketingContent = {
     breadcrumbLabel: "Breadcrumb",
   },
   footer: {
-    tagline: "CoatShield · Pre-groom intake & matting waivers for pet grooming salons (EN · 中文 · 日本語 · 한국어)",
+    tagline: "GroomShield · Pre-groom intake & matting waivers for pet grooming salons (EN · 中文 · 日本語 · 한국어)",
     worksWith: "Used alongside MoeGo, Square Appointments, Vagaro, Gingr and Setmore",
     linksTitle: "Explore",
   },

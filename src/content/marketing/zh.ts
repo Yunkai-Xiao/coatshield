@@ -3,28 +3,28 @@ import type { MarketingContent } from "./types";
 
 export const zh: MarketingContent = {
   entityDescription:
-    "CoatShield 是宠物美容店的到店前预检链接：毛发照片预检、造型备注、疫苗记录，以及四种语言的开结与取消协议电子签署。",
-  whatIsTitle: "CoatShield 是什么？",
+    "GroomShield 是宠物美容店的到店前预检链接：毛发照片预检、造型备注、疫苗记录，以及四种语言的开结与取消协议电子签署。",
+  whatIsTitle: "GroomShield 是什么？",
   entityLong: [
-    "CoatShield 专为精品宠物美容店和日韩精修美容店打造。预约前，宠主打开门店发送的链接，上传毛发照片、填写造型备注、登记疫苗记录，并签署门店的开结与取消协议。",
-    "美容师会收到一张预检卡，包含打结预估、所需额外时间、操作注意事项和已签署的协议，可用英文、中文、日文或韩文阅读。CoatShield 与门店现有的预约软件搭配使用。",
+    "GroomShield 专为精品宠物美容店和日韩精修美容店打造。预约前，宠主打开门店发送的链接，上传毛发照片、填写造型备注、登记疫苗记录，并签署门店的开结与取消协议。",
+    "美容师会收到一张预检卡，包含打结预估、所需额外时间、操作注意事项和已签署的协议，可用英文、中文、日文或韩文阅读。GroomShield 与门店现有的预约软件搭配使用。",
   ],
   worksAlongside: {
     title: "与现有预约软件并行使用",
-    body: "CoatShield 的设计是由店铺发给客户的独立链接，与 MoeGo、Square Appointments、Vagaro、Gingr 或 Setmore 并行使用；目前与这些产品没有数据同步或官方集成。店铺账号尚未开放，现在可以通过公开演示体验客户预检和美容师工作台。",
+    body: "GroomShield 的设计是由店铺发给客户的独立链接，与 MoeGo、Square Appointments、Vagaro、Gingr 或 Setmore 并行使用；目前与这些产品没有数据同步或官方集成。店铺账号尚未开放，现在可以通过公开演示体验客户预检和美容师工作台。",
   },
   homeFaq: [
     {
-      q: "CoatShield 是什么？",
-      a: "CoatShield 是宠物美容店的到店前预检链接，提供毛发照片预检、造型备注、疫苗记录，以及四种语言的开结与取消协议电子签署。它专为精品宠物美容店和日韩精修美容店打造，帮助门店在狗狗到店前减少毛发打结带来的意外，让双方预期更清晰。",
+      q: "GroomShield 是什么？",
+      a: "GroomShield 是宠物美容店的到店前预检链接，提供毛发照片预检、造型备注、疫苗记录，以及四种语言的开结与取消协议电子签署。它专为精品宠物美容店和日韩精修美容店打造，帮助门店在狗狗到店前减少毛发打结带来的意外，让双方预期更清晰。",
     },
     {
-      q: "CoatShield 会取代 MoeGo、Square Appointments 或 Vagaro 吗？",
-      a: "不会，CoatShield 不会取代您的预约软件。它是一条在预约前发送给客户的独立链接，可与 MoeGo、Square Appointments、Vagaro、Gingr 和 Setmore 并行使用。目前它与这些产品之间没有数据同步，也没有官方集成；预约、收款和提醒仍在原有系统中完成。",
+      q: "GroomShield 会取代 MoeGo、Square Appointments 或 Vagaro 吗？",
+      a: "不会，GroomShield 不会取代您的预约软件。它是一条在预约前发送给客户的独立链接，可与 MoeGo、Square Appointments、Vagaro、Gingr 和 Setmore 并行使用。目前它与这些产品之间没有数据同步，也没有官方集成；预约、收款和提醒仍在原有系统中完成。",
     },
     {
-      q: "CoatShield 支持哪些语言？",
-      a: "CoatShield 支持英文、简体中文、日文和韩文。客户预检、预设造型、预检卡和免责协议都提供四种语言，宠主和美容师可以各自用自己的语言阅读。自由填写的备注只有在接入 AI 服务后才会自动翻译。",
+      q: "GroomShield 支持哪些语言？",
+      a: "GroomShield 支持英文、简体中文、日文和韩文。客户预检、预设造型、预检卡和免责协议都提供四种语言，宠主和美容师可以各自用自己的语言阅读。自由填写的备注只有在接入 AI 服务后才会自动翻译。",
     },
     {
       q: "美容免责协议生成器是免费的吗？",
@@ -32,11 +32,11 @@ export const zh: MarketingContent = {
     },
     {
       q: "照片打结预检是如何工作的？",
-      a: "宠主在预约前上传一张毛发照片，CoatShield 会预估打结风险、可能的问题部位和所需额外时间，再由美容师在交接时当面确认。它是帮助门店预留足够时间的规划工具，而不是诊断。",
+      a: "宠主在预约前上传一张毛发照片，GroomShield 会预估打结风险、可能的问题部位和所需额外时间，再由美容师在交接时当面确认。它是帮助门店预留足够时间的规划工具，而不是诊断。",
     },
     {
       q: "美容免责协议具有法律效力吗？",
-      a: "美容免责协议是否具有法律效力，取决于门店所在地的法律。它的作用是记录宠主已事先被告知毛发打结、剃短、老年犬护理和取消政策等事项，并表示同意。CoatShield 的模板仅为一般性信息，不构成法律建议，请在当地进行审核。",
+      a: "美容免责协议是否具有法律效力，取决于门店所在地的法律。它的作用是记录宠主已事先被告知毛发打结、剃短、老年犬护理和取消政策等事项，并表示同意。GroomShield 的模板仅为一般性信息，不构成法律建议，请在当地进行审核。",
     },
   ],
   generatorHowTo: {
@@ -71,7 +71,7 @@ export const zh: MarketingContent = {
     },
     {
       q: "客户可以在线签署协议吗？",
-      a: "生成器本身只生成文本，在线签署是 CoatShield 预检链接的功能。宠主在预约前用自己的语言阅读门店协议，并在手机上完成签署。演示版预检链接展示了具体流程。",
+      a: "生成器本身只生成文本，在线签署是 GroomShield 预检链接的功能。宠主在预约前用自己的语言阅读门店协议，并在手机上完成签署。演示版预检链接展示了具体流程。",
     },
   ],
   templatesIndex: {
@@ -98,7 +98,7 @@ export const zh: MarketingContent = {
     breadcrumbLabel: "页面路径",
   },
   footer: {
-    tagline: "CoatShield · 宠物美容店到店前预检与开结免责协议（EN · 中文 · 日本語 · 한국어）",
+    tagline: "GroomShield · 宠物美容店到店前预检与开结免责协议（EN · 中文 · 日本語 · 한국어）",
     worksWith: "可与 MoeGo、Square Appointments、Vagaro、Gingr 和 Setmore 并行使用",
     linksTitle: "探索更多",
   },

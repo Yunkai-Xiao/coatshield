@@ -1,6 +1,6 @@
 # Bilingual Grooming & Matting Glossary (English / 中文)
 
-> **Why this matters:** Matting and dematting disputes are the **#1 source of angry 1-star Google/Xiaohongshu reviews, underquoted 3-hour table blowouts, and emotional confrontations** between pet parents and groomers. Understanding the exact terminology—and how to communicate it warmly to pet owners vs. precisely to stylists—is foundational to CoatShield.
+> **Why this matters:** Matting and dematting disputes are the **#1 source of angry 1-star Google/Xiaohongshu reviews, underquoted 3-hour table blowouts, and emotional confrontations** between pet parents and groomers. Understanding the exact terminology—and how to communicate it warmly to pet owners vs. precisely to stylists—is foundational to GroomShield.
 
 ---
 
@@ -27,7 +27,7 @@
 
 ---
 
-## 3. Additional Boutique Grooming Terms Used in CoatShield
+## 3. Additional Boutique Grooming Terms Used in GroomShield
 
 | English Term | 中文术语 | Operational Meaning |
 | :--- | :--- | :--- |

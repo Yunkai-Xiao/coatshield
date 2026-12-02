@@ -1,9 +1,9 @@
 ---
 name: dev-loop
-description: Run CoatShield's development loop for a feature or non-trivial fix - Claude Fable writes the plan, Claude Opus (this session) implements it, Codex CLI and Antigravity CLI review it independently, and Opus verifies and triages every finding. Use when the user types /dev-loop <task> or asks to build a feature "the usual way" / "with the workflow".
+description: Run GroomShield's development loop for a feature or non-trivial fix - Claude Fable writes the plan, Claude Opus (this session) implements it, Codex CLI and Antigravity CLI review it independently, and Opus verifies and triages every finding. Use when the user types /dev-loop <task> or asks to build a feature "the usual way" / "with the workflow".
 ---
 
-# CoatShield dev loop: plan → implement → independent review
+# GroomShield dev loop: plan → implement → independent review
 
 Task: $ARGUMENTS
 

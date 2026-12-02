@@ -1,4 +1,4 @@
-# Independent code review: CoatShield
+# Independent code review: GroomShield
 
 You are an independent reviewer. A different model wrote this change; your job is to find real problems before it merges. Another reviewer is checking the same change separately, so be thorough rather than quick.
 

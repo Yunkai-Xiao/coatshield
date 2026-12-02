@@ -1,8 +1,9 @@
 import { ImageResponse } from "next/og";
+import { SITE_NAME } from "@/lib/seo/site";
 
 // One site-wide social preview image. Latin text only: the default font has no CJK glyphs
 // (per-locale images with bundled CJK fonts are Phase 1b).
-export const alt = "CoatShield — pre-groom intake and matting waivers for pet grooming salons";
+export const alt = `${SITE_NAME} — pre-groom intake and matting waivers for pet grooming salons`;
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -42,9 +43,9 @@ export default function OpengraphImage() {
               fontWeight: 700,
             }}
           >
-            C
+            G
           </div>
-          <div style={{ fontSize: 64, fontWeight: 700 }}>CoatShield</div>
+          <div style={{ fontSize: 64, fontWeight: 700 }}>{SITE_NAME}</div>
         </div>
         <div style={{ marginTop: 48, fontSize: 46, lineHeight: 1.25, maxWidth: 980 }}>
           Pre-groom intake &amp; matting waivers for pet grooming salons

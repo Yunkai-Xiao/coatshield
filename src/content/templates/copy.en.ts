@@ -136,7 +136,7 @@ export const copyEn: TemplateCopySet = {
       },
       {
         q: "Can clients sign a grooming waiver online?",
-        a: "Yes. An online intake lets the owner read the agreement and sign on a phone before the appointment, so nothing waits for paper at drop-off. The CoatShield intake link does this in four languages; the demo shows the flow.",
+        a: "Yes. An online intake lets the owner read the agreement and sign on a phone before the appointment, so nothing waits for paper at drop-off. The GroomShield intake link does this in four languages; the demo shows the flow.",
       },
     ],
   },
@@ -162,8 +162,8 @@ export const copyEn: TemplateCopySet = {
         a: "Decide in advance and say so in the document, for example: \"If the versions differ, the English version prevails.\" This template does not choose for you. Keeping both versions equivalent and reviewed by a native speaker avoids the question.",
       },
       {
-        q: "Which languages does CoatShield provide?",
-        a: "CoatShield provides its templates and intake in English, Simplified Chinese, Japanese and Korean. The bilingual template pairs Chinese with English; the Japanese and Korean pages pair those languages with English.",
+        q: "Which languages does GroomShield provide?",
+        a: "GroomShield provides its templates and intake in English, Simplified Chinese, Japanese and Korean. The bilingual template pairs Chinese with English; the Japanese and Korean pages pair those languages with English.",
       },
     ],
   },

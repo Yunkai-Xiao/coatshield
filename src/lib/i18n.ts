@@ -330,7 +330,7 @@ export const UI: Record<Locale, UIStrings> = {
         "Works alongside MoeGo, Gingr, Square, Setmore, or phone booking. Zero migration.",
       howTitle: "A calm 60-second pre-groom ritual",
       howSubtitle:
-        "Drop your CoatShield link in your Instagram bio, website, or SMS reply. Every dog arrives pre-screened, pre-quoted, and pre-signed.",
+        "Drop your GroomShield link in your Instagram bio, website, or SMS reply. Every dog arrives pre-screened, pre-quoted, and pre-signed.",
       steps: [
         {
           num: "01",
@@ -350,7 +350,7 @@ export const UI: Record<Locale, UIStrings> = {
       ],
       scenariosTitle: "Live Vancouver Atelier Scenarios",
       scenariosSubtitle:
-        "See how CoatShield protects margins and prevents pickup disputes across three real salon profiles.",
+        "See how GroomShield protects margins and prevents pickup disputes across three real salon profiles.",
       tryScenario: "Preview in Groomer Desk",
       apiNoteTitle: "Provider-Agnostic AI Vision Engine",
       apiNoteBody:
@@ -485,8 +485,8 @@ export const UI: Record<Locale, UIStrings> = {
       printPdf: "Print / Save as PDF",
       upgradeBannerTitle: "Want owners to sign this automatically with a coat photo?",
       upgradeBannerBody:
-        "Stop chasing PDFs and arguing at pickup. CoatShield turns this exact policy into a 60-second mobile link with AI matting checks and e-signatures.",
-      upgradeCta: "Try Live CoatShield Intake",
+        "Stop chasing PDFs and arguing at pickup. GroomShield turns this exact policy into a 60-second mobile link with AI matting checks and e-signatures.",
+      upgradeCta: "Try Live GroomShield Intake",
       copyFailed: "Couldn't copy. Select the text and copy it manually.",
     },
     risk: {
@@ -556,7 +556,7 @@ export const UI: Record<Locale, UIStrings> = {
       trustLine: "可与 MoeGo、Gingr、Square、Setmore 或电话预约无缝配合，零迁移成本。",
       howTitle: "60秒优雅完成到店前预检",
       howSubtitle:
-        "将 CoatShield 链接放在小红书、Instagram 简介、官网或短信自动回复中，每只狗狗到店前都已完成评估、报价与签字。",
+        "将 GroomShield 链接放在小红书、Instagram 简介、官网或短信自动回复中，每只狗狗到店前都已完成评估、报价与签字。",
       steps: [
         {
           num: "01",
@@ -575,7 +575,7 @@ export const UI: Record<Locale, UIStrings> = {
         },
       ],
       scenariosTitle: "温哥华精品美容店真实场景",
-      scenariosSubtitle: "点击查看 CoatShield 如何应对日韩精修、严重打结涂鸦犬与敏感老年犬。",
+      scenariosSubtitle: "点击查看 GroomShield 如何应对日韩精修、严重打结涂鸦犬与敏感老年犬。",
       tryScenario: "在美容师工作台查看",
       apiNoteTitle: "多模型 AI 视觉引擎（支持自由切换）",
       apiNoteBody:
@@ -702,8 +702,8 @@ export const UI: Record<Locale, UIStrings> = {
       copied: "已复制到剪贴板",
       printPdf: "打印 / 导出 PDF",
       upgradeBannerTitle: "想让宠主拍照上传毛况并自动在线签字？",
-      upgradeBannerBody: "告别到店扯皮与差评。CoatShield 将这套条款升级为60秒手机预检链接，附带 AI 开结评估与电子留证。",
-      upgradeCta: "体验 CoatShield 实时预检",
+      upgradeBannerBody: "告别到店扯皮与差评。GroomShield 将这套条款升级为60秒手机预检链接，附带 AI 开结评估与电子留证。",
+      upgradeCta: "体验 GroomShield 实时预检",
       copyFailed: "复制失败，请手动选中文本后复制。",
     },
     risk: {
@@ -921,8 +921,8 @@ export const UI: Record<Locale, UIStrings> = {
       copied: "コピーしました",
       printPdf: "印刷 / PDF保存",
       upgradeBannerTitle: "被毛写真と電子署名を自動化しませんか？",
-      upgradeBannerBody: "CoatShieldなら、この規定をそのまま60秒のスマホ事前チェックリンクに変換できます。",
-      upgradeCta: "CoatShield 事前チェックを試す",
+      upgradeBannerBody: "GroomShieldなら、この規定をそのまま60秒のスマホ事前チェックリンクに変換できます。",
+      upgradeCta: "GroomShield 事前チェックを試す",
       copyFailed: "コピーできませんでした。テキストを選択して手動でコピーしてください。",
     },
     risk: {
@@ -1141,8 +1141,8 @@ export const UI: Record<Locale, UIStrings> = {
       copied: "클립보드에 복사됨",
       printPdf: "인쇄 / PDF 저장",
       upgradeBannerTitle: "보호자가 모질 사진과 함께 온라인 서명하게 하시겠어요?",
-      upgradeBannerBody: "CoatShield로 이 규정을 60초 모바일 사전 체크 링크와 AI 엉킴 진단으로 자동화하세요.",
-      upgradeCta: "CoatShield 사전 체크 체험",
+      upgradeBannerBody: "GroomShield로 이 규정을 60초 모바일 사전 체크 링크와 AI 엉킴 진단으로 자동화하세요.",
+      upgradeCta: "GroomShield 사전 체크 체험",
       copyFailed: "복사하지 못했습니다. 텍스트를 선택해 직접 복사해 주세요.",
     },
     risk: {

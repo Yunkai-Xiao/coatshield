@@ -12,6 +12,7 @@ import {
   routeLocaleFromPathname,
   stripLocalePrefix,
 } from "@/lib/seo/locales";
+import { SITE_NAME } from "@/lib/seo/site";
 
 const LOCALES: Locale[] = ["en", "zh", "ja", "ko"];
 
@@ -22,7 +23,7 @@ export function Navbar() {
   const isClientIntake = pathname.startsWith("/intake/");
 
   // Audience Separation: Pet parents visiting a salon's intake link see a clean,
-  // white-labeled salon header—never CoatShield's B2B sales nav or Groomer Desk.
+  // white-labeled salon header—never GroomShield's B2B sales nav or Groomer Desk.
   if (isClientIntake) {
     return (
       <header className="site-header">
@@ -78,8 +79,8 @@ export function Navbar() {
     <header className="site-header">
       <div className="container site-header-inner">
         <Link href={localizedPath(locale, "/")} className="brand-mark" id="nav-brand">
-          <span className="brand-emblem">C</span>
-          <span className="brand-name">CoatShield</span>
+          <span className="brand-emblem">G</span>
+          <span className="brand-name">{SITE_NAME}</span>
         </Link>
 
         <nav className="nav-links" aria-label="Main navigation">

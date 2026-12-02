@@ -4,17 +4,17 @@ import { MARKETING } from "@/content/marketing";
 import { getTemplateCopy, TEMPLATE_SLUGS } from "@/content/templates";
 import { LOCALE_FULL_NAMES } from "@/lib/i18n";
 import { localizedPath, PREFIXED_LOCALES } from "./locales";
-import { absoluteUrl } from "./site";
+import { absoluteUrl, SITE_NAME } from "./site";
 import { GENERATOR_TITLE } from "./pages";
 
 export function buildLlmsTxt(): string {
   const en = MARKETING.en;
   const lines = [
-    "# CoatShield",
+    `# ${SITE_NAME}`,
     "",
     `> ${en.entityDescription}`,
     "",
-    "CoatShield is for boutique and Asian Fusion pet grooming salons. It is available in English, Simplified Chinese, Japanese and Korean.",
+    `${SITE_NAME} is for boutique and Asian Fusion pet grooming salons. It is available in English, Simplified Chinese, Japanese and Korean.`,
     en.worksAlongside.body,
     "Templates are general information, not legal advice.",
     "",

@@ -19,6 +19,7 @@ import { useLocale } from "@/components/LocaleProvider";
 import { STYLE_PRESET_LABELS } from "@/lib/i18n";
 import { BREED_OPTIONS, getBreedById } from "@/lib/breeds";
 import { generateSalonWaiverDocument } from "@/lib/waiver-template";
+import { SITE_NAME } from "@/lib/seo/site";
 import {
   detectBreedFromPhoto,
   warmUpVisionModels,
@@ -1725,7 +1726,7 @@ function IntakeContent() {
             color: "var(--ink-muted)",
           }}
         >
-          <span>Powered by CoatShield · White-labeled Pet Parent View</span>
+          <span>Powered by {SITE_NAME} · White-labeled Pet Parent View</span>
           <div style={{ display: "flex", gap: 14 }}>
             <Link href="/demo" style={{ textDecoration: "underline" }}>
               Open the demo Groomer Desk →

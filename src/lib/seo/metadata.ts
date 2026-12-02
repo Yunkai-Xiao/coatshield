@@ -5,10 +5,10 @@ import { languageAlternates, localizedPath, MARKETING_LOCALES, OG_LOCALE } from 
 
 /** <title> of each language's home page (also the default title in that root layout). */
 export const HOME_TITLE: Record<Locale, string> = {
-  en: "CoatShield — Pre-Groom Intake & Matting Waivers for Pet Grooming Salons",
-  zh: "CoatShield — 宠物美容店到店前预检与开结免责协议（中英日韩四语）",
-  ja: "CoatShield — トリミングサロン向け事前受付・毛玉同意書（4言語対応）",
-  ko: "CoatShield — 애견미용실 사전 접수·엉킴 동의서 (4개 국어)",
+  en: "GroomShield — Pre-Groom Intake & Matting Waivers for Pet Grooming Salons",
+  zh: "GroomShield — 宠物美容店到店前预检与开结免责协议（中英日韩四语）",
+  ja: "GroomShield — トリミングサロン向け事前受付・毛玉同意書（4言語対応）",
+  ko: "GroomShield — 애견미용실 사전 접수·엉킴 동의서 (4개 국어)",
 };
 
 /** Root-layout metadata: site URL, title template, verification and robots policy. */
@@ -34,7 +34,7 @@ interface PageMetadataInput {
   path: string;
   title: string;
   description: string;
-  /** Use the title as-is instead of the "%s | CoatShield" template. */
+  /** Use the title as-is instead of the "%s | GroomShield" template. */
   absoluteTitle?: boolean;
 }
 
@@ -44,7 +44,7 @@ const OG_IMAGE = {
   url: "/opengraph-image",
   width: 1200,
   height: 630,
-  alt: "CoatShield — pre-groom intake and matting waivers for pet grooming salons",
+  alt: `${SITE_NAME} — pre-groom intake and matting waivers for pet grooming salons`,
 };
 
 /**
@@ -66,7 +66,8 @@ export function buildMetadata({
     openGraph: {
       type: "website",
       siteName: SITE_NAME,
-      title,
+      // Share previews show only og:title, so subpages carry the brand like their <title> does.
+      title: absoluteTitle ? title : `${title} | ${SITE_NAME}`,
       description,
       url,
       locale: OG_LOCALE[locale],

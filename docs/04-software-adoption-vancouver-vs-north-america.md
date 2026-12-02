@@ -53,4 +53,4 @@ Even salons paying **$49–$239+ USD/month** for MoeGo (or using Square/DaySmart
 5. **CRM Admin Bloat, Reporting Quirks & Lock-In:**
    - Groomers report spending an hour after a 6-hour physical workday cleaning up client notes, chasing unsigned matting waivers, or reconciling inaccurate accounting/split-commission reports, while feeling trapped because migrating client histories out of proprietary CRMs is painful.
 
-> **Core Strategic Insight:** Because switching out a salon's core calendar/POS (MoeGo, Square, Gingr) is "hell" for busy owners, **CoatShield is intentionally designed as a zero-rip-and-replace "Smart Intake & Matting Shield Layer"** that drops into any booking tool via a single white-labeled link.
+> **Core Strategic Insight:** Because switching out a salon's core calendar/POS (MoeGo, Square, Gingr) is "hell" for busy owners, **GroomShield is intentionally designed as a zero-rip-and-replace "Smart Intake & Matting Shield Layer"** that drops into any booking tool via a single white-labeled link.
