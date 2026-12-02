@@ -25,24 +25,24 @@ export interface MarketingContent {
     customise: string;
     faqHeading: string;
     related: string;
+    /** Sentence that heads the generator call-to-action band. */
     ctaGenerator: string;
-    ctaIntake: string;
+    /** Secondary button to the intake's signing step (/intake/kumo-atelier?step=4). */
+    signingStep: string;
     updated: string;
     breadcrumbHome: string;
     breadcrumbTemplates: string;
     legalNote: string;
     allTemplates: string;
-    /** Heading above the agreement in a given language on the bilingual page, e.g. "English version". */
+    /** Heading above the agreement in a given language on the bilingual page; `{language}` is the
+     * language's own name, e.g. "{language} version" gives "English version". */
     versionLabel: string;
     /** Shown when the clipboard write fails. */
     copyFailed: string;
     /** Accessible name of the breadcrumb navigation. */
     breadcrumbLabel: string;
   };
-  footer: { tagline: string; worksWith: string; linksTitle: string };
   heroAlt: string;
-  /** Small label above the waiver generator heading. */
-  generatorEyebrow: string;
   /** Short description in the page language used in SoftwareApplication/WebApplication offers. */
   freeGeneratorOffer: string;
   /** featureList for SoftwareApplication JSON-LD: exactly four items. */

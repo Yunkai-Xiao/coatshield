@@ -10,7 +10,8 @@ import { ANALYTICS_ENABLED } from "@/lib/seo/site";
 
 export const metadata: Metadata = baseMetadata("en");
 
-// Root layout for English marketing pages and for the app pages (/intake, /demo, /dashboard, /login, /auth).
+// Root layout for English marketing pages and for the app pages (/demo, /dashboard, /login, /auth).
+// The pet-owner intake has its own root layout, src/app/(salon)/layout.tsx.
 // Locale-prefixed marketing pages (/zh, /ja, /ko) use src/app/[lang]/layout.tsx.
 export default function DefaultRootLayout({
   children,
@@ -23,7 +24,7 @@ export default function DefaultRootLayout({
         <LocaleProvider>
           <Navbar />
           <main>{children}</main>
-          <SiteFooter locale="en" />
+          <SiteFooter />
         </LocaleProvider>
         {ANALYTICS_ENABLED && <VercelInsights />}
       </body>

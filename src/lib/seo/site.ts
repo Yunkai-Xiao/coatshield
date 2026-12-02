@@ -28,6 +28,13 @@ export const IS_INDEXABLE_DEPLOYMENT =
 export const ANALYTICS_ENABLED =
   process.env.VERCEL_ENV === "production" || process.env.VERCEL_ENV === "preview";
 
+/**
+ * Shows the "Sign in" links in the header, mobile menu and footer. Build-time and public: set
+ * NEXT_PUBLIC_SIGN_IN_ENABLED=1 in Vercel together with the Supabase variables when salon accounts
+ * open. The navbar still never calls /api/v1/me; /login works by URL either way.
+ */
+export const SIGN_IN_LINK_ENABLED = process.env.NEXT_PUBLIC_SIGN_IN_ENABLED === "1";
+
 /** `"/"` → SITE_URL; any other path is appended as-is. */
 export function absoluteUrl(path: string): string {
   return path === "/" ? SITE_URL : `${SITE_URL}${path}`;
@@ -40,4 +47,4 @@ export function absoluteUrl(path: string): string {
 export const PLATFORMS = ["MoeGo", "Square Appointments", "Vagaro", "Gingr", "Setmore"] as const;
 
 /** Date the marketing copy last changed (ISO). Bump by hand when copy changes. */
-export const CONTENT_UPDATED = "2026-12-01";
+export const CONTENT_UPDATED = "2026-12-02";

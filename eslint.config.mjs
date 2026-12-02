@@ -197,6 +197,7 @@ const ONLY_PROXY_IMPORTS = { regex: "^(?!(next/server|@/shared/auth/constants)$)
 // The SEO exception: only these public, non-secret variables, and only as process.env.NAME.
 const PUBLIC_SEO_ENV = [
   "NEXT_PUBLIC_SITE_URL",
+  "NEXT_PUBLIC_SIGN_IN_ENABLED",
   "VERCEL_PROJECT_PRODUCTION_URL",
   "VERCEL_ENV",
   "GOOGLE_SITE_VERIFICATION",
@@ -283,16 +284,33 @@ const NO_SQL_UNSAFE = {
   message: "No raw SQL strings in src: use the tagged template.",
 };
 
+// Static inline styles: a fixed value belongs in a class (docs/design/design-system.md). Inline
+// style stays legal for values computed at run time (`style={{ width: w }}`).
+const STYLE_MESSAGE =
+  "Static styles belong in a class (docs/design/design-system.md). Inline style is only for values computed at run time.";
+const NO_STATIC_STYLE = [
+  {
+    selector: "JSXAttribute[name.name='style'] ObjectExpression > Property[value.type='Literal']",
+    message: STYLE_MESSAGE,
+  },
+  {
+    selector:
+      "JSXAttribute[name.name='style'] ObjectExpression > Property[value.type='TemplateLiteral'][value.expressions.length=0]",
+    message: STYLE_MESSAGE,
+  },
+];
+
 /**
  * One block's complete no-restricted-imports / no-restricted-syntax lists. By default it also
  * bans the filesystem (static, import() and require()) and every environment read (process.env,
  * the process module); `fs: "allow"` is for the repos, `env: "public"` for the two SEO files and
  * `env: "allow"` for src/server/config/env.ts. The database driver is banned too unless
- * `db: "allow"` (src/server/repos/postgres/** only).
+ * `db: "allow"` (src/server/repos/postgres/** only). Static inline styles are banned too unless
+ * `style: "allow"` (the Open Graph image, which next/og renders from inline styles only).
  */
 function boundary(
   files,
-  { patterns = [], syntax = [], ignores, fs = "deny", env = "deny", db = "deny" } = {}
+  { patterns = [], syntax = [], ignores, fs = "deny", env = "deny", db = "deny", style = "deny" } = {}
 ) {
   const paths = [
     ...(fs === "deny" ? FS : []),
@@ -306,6 +324,7 @@ function boundary(
     ...(db === "deny" ? NO_DYNAMIC_DB : []),
     ...(env === "deny" ? [NO_ENV] : env === "public" ? ONLY_PUBLIC_ENV : []),
     ...(env === "allow" ? [] : NO_PROCESS_MODULE),
+    ...(style === "deny" ? NO_STATIC_STYLE : []),
   ];
   return {
     files,
@@ -330,6 +349,12 @@ const eslintConfig = defineConfig([
     ignores: ["src/app/api/**"],
     patterns: [SERVER],
     syntax: [NO_DYNAMIC_SERVER],
+  }),
+  // 1b. The Open Graph image: next/og (Satori) takes inline styles only.
+  boundary(["src/app/opengraph-image.tsx"], {
+    patterns: [SERVER],
+    syntax: [NO_DYNAMIC_SERVER],
+    style: "allow",
   }),
   // 2. Isomorphic library and shared code.
   boundary(["src/lib/**", "src/shared/**", "src/content/**"], {

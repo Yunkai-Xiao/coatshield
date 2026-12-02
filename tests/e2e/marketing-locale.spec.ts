@@ -14,12 +14,14 @@ test("home switches between English and 中文 by URL", async ({ page }) => {
   const english = (await h1.textContent())?.trim() ?? "";
   expect(english).not.toBe("");
 
+  await page.locator("#lang-menu-btn").click();
   await page.locator("#lang-btn-zh").click();
   await expect(page).toHaveURL(/\/zh$/);
   await expect(page.locator("html")).toHaveAttribute("lang", "zh-Hans");
   await expect(h1).not.toHaveText(english);
   await expect(h1).toHaveText(/\S/);
 
+  await page.locator("#lang-menu-btn").click();
   await page.locator("#lang-btn-en").click();
   await expect(page).toHaveURL(/127\.0\.0\.1:3100\/$/);
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
@@ -28,9 +30,16 @@ test("home switches between English and 中文 by URL", async ({ page }) => {
 
 test("templates keep their path when the language changes", async ({ page }) => {
   await page.goto("/templates");
+  await page.locator("#lang-menu-btn").click();
   await page.locator("#lang-btn-ja").click();
   await expect(page).toHaveURL(/\/ja\/templates$/);
   await expect(page.locator("html")).toHaveAttribute("lang", "ja");
+});
+
+test("the language links are real hreflang links in the served HTML", async ({ request }) => {
+  const html = await (await request.get("/templates")).text();
+  expect(html).toMatch(/<a[^>]*href="\/zh\/templates"[^>]*hrefLang="zh-Hans"|<a[^>]*hrefLang="zh-Hans"[^>]*href="\/zh\/templates"/i);
+  expect(html).toMatch(/<a[^>]*href="\/ko\/templates"[^>]*hrefLang="ko"|<a[^>]*hrefLang="ko"[^>]*href="\/ko\/templates"/i);
 });
 
 test("/en redirects to the unprefixed page", async ({ request, baseURL }) => {

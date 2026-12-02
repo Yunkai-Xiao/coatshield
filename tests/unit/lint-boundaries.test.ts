@@ -117,6 +117,10 @@ const mustFail: [string, string][] = [
   ["src/proxy.ts", 'export const f = () => import("next/server");\n'],
   ["src/components/zz-probe.tsx", USE_CLIENT + 'import { authCookies } from "@/server/auth/session";\nexport const x = authCookies;\n'],
   ["src/server/auth/supabase/zz-probe.ts", 'export const x = process.env.X;\n'],
+  // Static inline styles belong in a class (docs/design/design-system.md).
+  ["src/components/zz-probe.tsx", 'export const X = () => <div style={{ fontSize: "0.8rem" }} />;\n'],
+  ["src/app/(default)/zz-probe.tsx", "export const X = () => <div style={{ padding: 12 }} />;\n"],
+  ["src/components/marketing/zz-probe.tsx", "export const X = () => <div style={{ margin: `0 auto` }} />;\n"],
 ];
 
 const mustPass: [string, string][] = [
@@ -168,6 +172,9 @@ const mustPass: [string, string][] = [
   ["src/proxy.ts", 'import { NextResponse } from "next/server";\nimport { SESSION_COOKIE } from "@/shared/auth/constants";\nexport const x = [NextResponse, SESSION_COOKIE];\n'],
   ["src/server/container.ts", 'import { createSupabaseIdentity } from "@/server/auth/supabase/identity";\nexport const x = createSupabaseIdentity;\n'],
   ["src/server/services/zz-probe.ts", 'import type { AuthCookies } from "@/server/auth/session";\nimport { sessionIdOf } from "@/server/auth/token";\nexport type X = AuthCookies;\nexport const y = sessionIdOf;\n'],
+  // A style computed at run time is fine; the Open Graph image may use inline styles.
+  ["src/components/zz-probe.tsx", "export const X = ({ w }: { w: number }) => <div style={{ width: w }} />;\n"],
+  ["src/app/opengraph-image.tsx", 'export const X = () => <div style={{ fontSize: 64, color: "#000" }} />;\n'],
 ];
 
 describe("lint boundaries", () => {

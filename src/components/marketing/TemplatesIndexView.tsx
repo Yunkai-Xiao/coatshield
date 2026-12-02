@@ -1,15 +1,11 @@
 import Link from "next/link";
 import { MARKETING } from "@/content/marketing";
 import { getTemplateCopy, TEMPLATE_SLUGS } from "@/content/templates";
+import { UI } from "@/lib/i18n";
 import type { Locale } from "@/lib/types";
 import { localizedPath } from "@/lib/seo/locales";
 import { breadcrumbLd, itemListLd, JsonLd } from "@/lib/seo/jsonld";
-
-/** First sentence of an answer, for the index cards (Latin or CJK punctuation). */
-function firstSentence(text: string): string {
-  const match = text.match(/^.+?[.!?。！？]/u);
-  return match ? match[0] : text;
-}
+import { TemplateLinkCards } from "./TemplateLinkCards";
 
 export function TemplatesIndexView({ locale }: { locale: Locale }) {
   const m = MARKETING[locale];
@@ -21,33 +17,27 @@ export function TemplatesIndexView({ locale }: { locale: Locale }) {
 
   return (
     <>
-      <section className="section-band">
-        <div className="container">
-          <div style={{ maxWidth: 720 }}>
-            <h1 className="section-title">{m.templatesIndex.title}</h1>
-            <p className="lead-copy" style={{ marginTop: 10 }}>
-              {m.templatesIndex.intro}
-            </p>
+      <div className="page-shell">
+        <div className="container page-flow">
+          <header className="stack-3">
+            <h1 className="page-title">{m.templatesIndex.title}</h1>
+            <p className="lead-copy measure">{m.templatesIndex.intro}</p>
+          </header>
+
+          <TemplateLinkCards locale={locale} slugs={TEMPLATE_SLUGS} columns={3} titleTag="h2" />
+
+          <div className="cta-band">
+            <div className="cta-band-text">
+              <h2 className="cta-band-title">{m.templateUi.ctaGenerator}</h2>
+            </div>
+            <div className="cta-band-actions">
+              <Link href={localizedPath(locale, "/waiver-generator")} className="btn btn-primary">
+                {UI[locale].nav.waiverTool}
+              </Link>
+            </div>
           </div>
-          <div className="steps-grid" style={{ marginTop: 24 }}>
-            {items.map((item) => (
-              <article key={item.slug} className="surface-card step-card">
-                <h2 className="card-title">
-                  <Link href={item.path}>{item.copy.title}</Link>
-                </h2>
-                <p style={{ color: "var(--ink-secondary)", fontSize: "0.93rem" }}>
-                  {firstSentence(item.copy.answer)}
-                </p>
-              </article>
-            ))}
-          </div>
-          <p style={{ marginTop: 24 }}>
-            <Link href={localizedPath(locale, "/waiver-generator")} className="btn btn-primary btn-sm">
-              {m.templateUi.ctaGenerator}
-            </Link>
-          </p>
         </div>
-      </section>
+      </div>
 
       <JsonLd
         data={breadcrumbLd([

@@ -23,7 +23,10 @@ Read the surrounding code, not only the diff: bugs often sit where changed code 
 3. **Plan conformance**: plan steps that are missing or done differently without a stated reason; scope creep beyond the plan.
 4. **Framework misuse**: this repo runs Next.js 16 and React 19, which differ from older versions. Check `node_modules/next/dist/docs/` before flagging or approving a Next-specific pattern.
 5. **i18n**: every user-visible string must exist in all four locales (en, zh, ja, ko).
-6. Only then, maintainability problems that will plausibly cause a bug later. Skip pure style nits.
+6. **UI & visual design** (when the change touches anything a user sees): see the UI section below. A layout that breaks, overflows or looks inconsistent is a real defect, not a style nit.
+7. Only then, maintainability problems that will plausibly cause a bug later. Skip pure code-style nits.
+
+{{UI}}
 
 Verify each finding in the code before reporting it, and name the concrete input or state that breaks. If you believe something is wrong but cannot confirm it, report it as PLAUSIBLE rather than dropping or inflating it.
 

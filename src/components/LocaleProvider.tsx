@@ -4,7 +4,7 @@ import React, { createContext, useContext, useEffect, useSyncExternalStore } fro
 import { usePathname } from "next/navigation";
 import { Locale } from "@/lib/types";
 import { UI, UIStrings } from "@/lib/i18n";
-import { routeLocaleFromPathname } from "@/lib/seo/locales";
+import { HTML_LANG, routeLocaleFromPathname } from "@/lib/seo/locales";
 
 interface LocaleContextValue {
   locale: Locale;
@@ -90,6 +90,11 @@ export function LocaleProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (routeLocale) writeStorage(LAST_MARKETING_KEY, routeLocale);
   }, [routeLocale]);
+
+  // <html lang> follows an in-place switch on app pages, so :lang() rules and screen readers agree.
+  useEffect(() => {
+    document.documentElement.lang = HTML_LANG[locale];
+  }, [locale]);
 
   const setLocale = (next: Locale) => {
     if (typeof window !== "undefined") writeStorage(STORAGE_KEY, next);

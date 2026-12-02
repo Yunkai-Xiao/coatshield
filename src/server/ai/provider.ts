@@ -401,13 +401,9 @@ Return ONLY strict JSON: { "en": "...", "zh": "...", "ja": "...", "ko": "..." }`
     return parsedNotes.data;
   }
 
-  // Clean demo fallback preserving original text clearly across locales
-  return {
-    en: sourceLocale === "en" ? clean : `[Client Note (${sourceLocale.toUpperCase()})] ${clean} — (Connect Gemini/OpenAI/Claude key in .env.local for instant neural translation)`,
-    zh: sourceLocale === "zh" ? clean : `[宠主原话 (${sourceLocale.toUpperCase()})] ${clean} —（配置 API Key 后可自动神经翻译）`,
-    ja: sourceLocale === "ja" ? clean : `[お客様メモ (${sourceLocale.toUpperCase()})] ${clean} —（APIキー設定で自動翻訳）`,
-    ko: sourceLocale === "ko" ? clean : `[보호자 메모 (${sourceLocale.toUpperCase()})] ${clean} — (API 키 연결 시 자동 번역)`,
-  };
+  // No translation available (demo mode or a bad model answer): every language keeps the owner's
+  // own words. The desk says the note is untranslated; setup instructions never reach a customer page.
+  return { en: clean, zh: clean, ja: clean, ko: clean };
 }
 
 export async function detectBreedWithLLM(
@@ -458,7 +454,11 @@ Return ONLY strict JSON:
       primaryBreedId: llmRes.data.primaryBreedId,
       candidateBreedIds: validCandidates.slice(0, 3),
       estimatedWeightLbs: llmRes.data.estimatedWeightLbs,
-      confidence: llmRes.data.confidence ?? 0.92,
+      // Passed on only when the model gave a value in range; never a made-up default.
+      confidence:
+        typeof llmRes.data.confidence === "number" && llmRes.data.confidence >= 0 && llmRes.data.confidence <= 1
+          ? llmRes.data.confidence
+          : undefined,
     };
   }
 

@@ -9,6 +9,7 @@ import {
   LocaleSchema,
   text,
 } from "./common";
+import { seniorClauseApplies } from "../intake-rules";
 
 export const SAMPLE_PHOTO_PATHS = ["/images/boba.jpg", "/images/mochi.jpg", "/images/yuzu.jpg"] as const;
 
@@ -84,6 +85,15 @@ export const CreateIntakeRequestSchema = z.object({
   styleSpec: StyleSpecInputSchema,
   vaccine: VaccineClaimSchema.optional(),
   waiver: WaiverInputSchema,
+}).superRefine((body, ctx) => {
+  const applies = seniorClauseApplies({ isSenior: body.temperament.isSenior, petAgeYears: body.petAgeYears });
+  if (applies && !body.waiver.acceptedSeniorClause) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["waiver", "acceptedSeniorClause"],
+      message: "A senior or 9+ pet needs the senior clause accepted",
+    });
+  }
 });
 export type CreateIntakeRequest = z.infer<typeof CreateIntakeRequestSchema>;
 

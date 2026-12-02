@@ -2,7 +2,7 @@
 
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
-import { Copy, Check, Printer, ArrowRight, Sparkles } from "lucide-react";
+import { Copy, Check, Printer } from "lucide-react";
 import { useLocale } from "@/components/LocaleProvider";
 import { useSessionState } from "@/lib/use-session-state";
 import { Locale } from "@/lib/types";
@@ -254,188 +254,158 @@ export function WaiverGenerator() {
   };
 
   return (
-    <>
-        <div className="waiver-grid">
-          <div
-            className="surface-card no-print"
-            style={{ padding: 24, display: "flex", flexDirection: "column", gap: 14 }}
-          >
+    <div className="waiver-grid">
+      <div className="panel no-print stack-6 waiver-form">
+        <div className="stack-4">
+          <div className="field">
+            <label htmlFor="wg-salon-name">{t.waiver.salonName}</label>
+            <input
+              id="wg-salon-name"
+              className="input"
+              autoComplete="organization"
+              value={salonName}
+              onChange={(e) => setSalonName(e.target.value)}
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="wg-city">{t.waiver.city}</label>
+            <input
+              id="wg-city"
+              className="input"
+              autoComplete="address-level2"
+              value={city}
+              onChange={(e) => setCity(e.target.value)}
+            />
+          </div>
+          <div className="field-grid">
             <div className="field">
-              <label>{t.waiver.salonName}</label>
-              <input
-                className="input"
-                value={salonName}
-                onChange={(e) => setSalonName(e.target.value)}
-              />
-            </div>
-            <div className="field">
-              <label>{t.waiver.city}</label>
-              <input
-                className="input"
-                value={city}
-                onChange={(e) => setCity(e.target.value)}
-              />
-            </div>
-            <div className="field-grid">
-              <div className="field">
-                <label>{t.waiver.cancelWindow}</label>
-                <select
-                  className="select"
-                  value={cancelHours}
-                  onChange={(e) => setCancelHours(Number(e.target.value))}
-                >
-                  {[24, 48, 72].map((h) => (
-                    <option key={h} value={h}>
-                      {HOURS_LABEL[locale](h)}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="field">
-                <label>{t.waiver.dematFee}</label>
-                <input
-                  type="number"
-                  className="input"
-                  value={dematFee}
-                  onChange={(e) => setDematFee(Number(e.target.value))}
-                />
-              </div>
-            </div>
-            <div className="field">
-              <label>{t.waiver.noShowFee}</label>
+              <label htmlFor="wg-cancel-window">{t.waiver.cancelWindow}</label>
               <select
+                id="wg-cancel-window"
                 className="select"
-                value={noShowOption}
-                onChange={(e) => setNoShowKey(e.target.value)}
+                value={cancelHours}
+                onChange={(e) => setCancelHours(Number(e.target.value))}
               >
-                {NO_SHOW_OPTIONS.map((key) => (
-                  <option key={key} value={key}>
-                    {NO_SHOW_LABELS[locale][key]}
+                {[24, 48, 72].map((h) => (
+                  <option key={h} value={h}>
+                    {HOURS_LABEL[locale](h)}
                   </option>
                 ))}
               </select>
             </div>
-
-            <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 4 }}>
-              <label className="check-row">
-                <input
-                  type="checkbox"
-                  checked={threeStrike}
-                  onChange={(e) => setThreeStrike(e.target.checked)}
-                />
-                <span>{t.waiver.includeThreeStrike}</span>
-              </label>
-              <label className="check-row">
-                <input
-                  type="checkbox"
-                  checked={seniorClause}
-                  onChange={(e) => setSeniorClause(e.target.checked)}
-                />
-                <span>{t.waiver.includeSenior}</span>
-              </label>
-              <label className="check-row">
-                <input
-                  type="checkbox"
-                  checked={doubleCoat}
-                  onChange={(e) => setDoubleCoat(e.target.checked)}
-                />
-                <span>{t.waiver.includeDoubleCoat}</span>
-              </label>
-              <label className="check-row">
-                <input
-                  type="checkbox"
-                  checked={latePickup}
-                  onChange={(e) => setLatePickup(e.target.checked)}
-                />
-                <span>{t.waiver.includeLatePickup}</span>
-              </label>
-            </div>
-
-            <div style={{ display: "flex", gap: 10, marginTop: 8, flexWrap: "wrap" }}>
-              <button
-                type="button"
-                className="btn btn-primary btn-sm"
-                id="copy-waiver-btn"
-                onClick={handleCopy}
-              >
-                {copied ? <Check size={15} /> : <Copy size={15} />}
-                {copied ? t.waiver.copied : t.waiver.copyText}
-              </button>
-              {copyFailed && (
-                <span role="alert" style={{ fontSize: "0.85rem", color: "var(--rust)", alignSelf: "center" }}>
-                  {t.waiver.copyFailed}
-                </span>
-              )}
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                id="print-waiver-btn"
-                onClick={() => window.print()}
-              >
-                <Printer size={15} />
-                {t.waiver.printPdf}
-              </button>
-              <Link
-                href="/intake/kumo-atelier?step=4"
-                className="btn btn-accent btn-sm"
-                style={{ width: "100%", marginTop: 4 }}
-              >
-                {locale === "zh"
-                  ? "预览顾客手机在线阅读与电子签字页 →"
-                  : locale === "ja"
-                    ? "飼い主さまの電子署名画面をプレビュー →"
-                    : locale === "ko"
-                      ? "고객용 모바일 전자서명 화면 미리보기 →"
-                      : "Preview Customer E-Sign Screen (Step 4) →"}
-              </Link>
+            <div className="field">
+              <label htmlFor="wg-demat-fee">{t.waiver.dematFee}</label>
+              <input
+                id="wg-demat-fee"
+                type="number"
+                inputMode="decimal"
+                min={0}
+                className="input"
+                value={dematFee}
+                // A fee is never negative or NaN in the copied or printed policy.
+                onChange={(e) => {
+                  const fee = Number(e.target.value);
+                  setDematFee(Number.isFinite(fee) ? Math.max(0, fee) : 0);
+                }}
+              />
             </div>
           </div>
-
-          <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
-            <div className="policy-paper" id="generated-policy-preview">
-              {policyText}
-            </div>
-
-            <div
-              className="surface-muted no-print"
-              style={{
-                padding: "22px 26px",
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                flexWrap: "wrap",
-                gap: 16,
-              }}
+          <div className="field">
+            <label htmlFor="wg-no-show-fee">{t.waiver.noShowFee}</label>
+            <select
+              id="wg-no-show-fee"
+              className="select"
+              value={noShowOption}
+              onChange={(e) => setNoShowKey(e.target.value)}
             >
-              <div style={{ maxWidth: 460 }}>
-                <div
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: 8,
-                    fontWeight: 600,
-                  }}
-                >
-                  <Sparkles size={15} color="var(--accent)" />
-                  {t.waiver.upgradeBannerTitle}
-                </div>
-                <p
-                  style={{
-                    fontSize: "0.86rem",
-                    color: "var(--ink-secondary)",
-                    marginTop: 4,
-                  }}
-                >
-                  {t.waiver.upgradeBannerBody}
-                </p>
-              </div>
-              <Link href="/intake/kumo-atelier?step=4" className="btn btn-accent btn-sm">
-                {t.waiver.upgradeCta}
-                <ArrowRight size={15} />
-              </Link>
-            </div>
+              {NO_SHOW_OPTIONS.map((key) => (
+                <option key={key} value={key}>
+                  {NO_SHOW_LABELS[locale][key]}
+                </option>
+              ))}
+            </select>
           </div>
         </div>
-    </>
+
+        <div className="stack-2">
+          <label className="check-row">
+            <input
+              type="checkbox"
+              checked={threeStrike}
+              onChange={(e) => setThreeStrike(e.target.checked)}
+            />
+            <span>{t.waiver.includeThreeStrike}</span>
+          </label>
+          <label className="check-row">
+            <input
+              type="checkbox"
+              checked={seniorClause}
+              onChange={(e) => setSeniorClause(e.target.checked)}
+            />
+            <span>{t.waiver.includeSenior}</span>
+          </label>
+          <label className="check-row">
+            <input
+              type="checkbox"
+              checked={doubleCoat}
+              onChange={(e) => setDoubleCoat(e.target.checked)}
+            />
+            <span>{t.waiver.includeDoubleCoat}</span>
+          </label>
+          <label className="check-row">
+            <input
+              type="checkbox"
+              checked={latePickup}
+              onChange={(e) => setLatePickup(e.target.checked)}
+            />
+            <span>{t.waiver.includeLatePickup}</span>
+          </label>
+        </div>
+
+        <div className="stack-2">
+          <button
+            type="button"
+            className="btn btn-primary btn-block"
+            id="copy-waiver-btn"
+            onClick={handleCopy}
+          >
+            {copied ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
+            {copied ? t.waiver.copied : t.waiver.copyText}
+          </button>
+          <button
+            type="button"
+            className="btn btn-secondary btn-block"
+            id="print-waiver-btn"
+            onClick={() => window.print()}
+          >
+            <Printer size={16} aria-hidden="true" />
+            {t.waiver.printPdf}
+          </button>
+          {copyFailed && (
+            <p role="alert" className="copy-error">
+              {t.waiver.copyFailed}
+            </p>
+          )}
+        </div>
+      </div>
+
+      <div className="stack-6">
+        <div className="policy-paper" id="generated-policy-preview">
+          {policyText}
+        </div>
+
+        <div className="cta-band no-print">
+          <div className="cta-band-text">
+            <h2 className="cta-band-title">{t.waiver.upgradeBannerTitle}</h2>
+            <p>{t.waiver.upgradeBannerBody}</p>
+          </div>
+          <div className="cta-band-actions">
+            <Link href="/intake/kumo-atelier" className="btn btn-secondary">
+              {t.waiver.upgradeCta}
+            </Link>
+          </div>
+        </div>
+      </div>
+    </div>
   );
 }

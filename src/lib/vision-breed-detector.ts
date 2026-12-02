@@ -11,7 +11,8 @@ export interface VisionBreedDetectionResult {
   primaryBreedId: string;
   candidateBreedIds: string[];
   estimatedWeightLbs: number;
-  confidence: number;
+  /** 0..1, or null when the provider gave none: the page then shows no percentage. */
+  confidence: number | null;
   petCropDataUrl?: string;
   engine: "llm-vision" | "neural-vision";
 }
@@ -157,7 +158,9 @@ export async function detectBreedFromPhoto(
             primaryBreedId: llm.primaryBreedId,
             candidateBreedIds: llm.candidateBreedIds || [llm.primaryBreedId],
             estimatedWeightLbs: llm.estimatedWeightLbs || b.defaultWeightLbs,
-            confidence: llm.confidence || 0.92,
+            // Never invent a figure: keep a valid 0, drop a missing or out-of-range value.
+            confidence:
+              typeof llm.confidence === "number" && llm.confidence >= 0 && llm.confidence <= 1 ? llm.confidence : null,
             engine: "llm-vision",
           };
         }
@@ -237,9 +240,9 @@ export async function detectBreedFromPhoto(
     primaryBreedId: matched.primaryBreedId,
     candidateBreedIds: matched.candidateBreedIds,
     estimatedWeightLbs: primaryBreed.defaultWeightLbs,
-    confidence: bestPet
-      ? Math.max(matched.confidence, bestPet.score * 0.9)
-      : matched.confidence,
+    // A breed figure only: the "there is a dog" score is not a breed match, and the mixed-breed
+    // fallback means no breed class matched, so it gets no percentage.
+    confidence: matched.primaryBreedId.startsWith("mixed_") ? null : matched.confidence,
     petCropDataUrl,
     engine: "neural-vision",
   };

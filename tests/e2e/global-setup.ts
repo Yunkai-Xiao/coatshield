@@ -57,11 +57,11 @@ export default async function globalSetup(config: FullConfig): Promise<() => Pro
 
   // CI builds in its own step. Locally build first; E2E_SKIP_BUILD=1 reuses .next.
   if (!process.env.CI && process.env.E2E_SKIP_BUILD !== "1") {
-    // Analytics is decided at build time: build with VERCEL_ENV empty so it is never rendered.
+    // Analytics and the navbar's Sign-in link are decided at build time: build with both off.
     const build = spawnSync(process.execPath, [NEXT_BIN, "build"], {
       cwd: ROOT,
       stdio: "inherit",
-      env: { ...process.env, VERCEL_ENV: "" },
+      env: { ...process.env, VERCEL_ENV: "", NEXT_PUBLIC_SIGN_IN_ENABLED: "" },
     });
     if (build.status !== 0) throw new Error(`next build failed (exit ${build.status})`);
   }

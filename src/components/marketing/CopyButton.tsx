@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Check, Copy } from "lucide-react";
 
-/** The only client code on template pages besides the navbar. */
+/** The only client code on template pages besides the header. */
 export function CopyButton({
   text,
   label,
@@ -29,13 +29,13 @@ export function CopyButton({
   };
 
   return (
-    <span style={{ display: "inline-flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-      <button type="button" className="btn btn-secondary btn-sm no-print" onClick={handleCopy}>
-        {status === "copied" ? <Check size={15} /> : <Copy size={15} />}
+    <span className="copy-control no-print">
+      <button type="button" className="btn btn-secondary btn-sm" onClick={handleCopy}>
+        {status === "copied" ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}
         {status === "copied" ? copiedLabel : label}
       </button>
       {status === "failed" && (
-        <span role="alert" className="no-print" style={{ fontSize: "0.85rem", color: "var(--rust)" }}>
+        <span role="alert" className="copy-error">
           {failedLabel}
         </span>
       )}

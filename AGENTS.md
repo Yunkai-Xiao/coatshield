@@ -22,4 +22,13 @@ The implementer verifies every review finding in the code before acting on it, t
 
 Trivial changes (typo, copy text, a single obvious one-line fix) may skip the planner, but not the build check.
 
+### UI changes
+
+Anything a user sees (pages, components, CSS, copy) follows `docs/design/design-system.md` and gets a visual check, because tools like lint and build cannot see layout:
+
+- The plan has a **Design** section: where the element sits, which design-system components it uses, how it looks on mobile.
+- The implementer runs `npm run ui:snapshots` (screenshots of every page at 1440 / 1024 / 390px plus automatic layout checks) before and after the change, opens the screenshots, and fixes anything new in `checks.md`.
+- `scripts/review.ps1` captures the same screenshots and adds the UI checklist (`scripts/review/ui-checklist.md`) to both reviewers' brief whenever the diff touches UI files. `-UiAudit` audits the whole product's UI.
+- Lessons from past mistakes are in `docs/design/lessons.md`; read it before planning or building UI, and add to it when a review finds a new kind of problem.
+
 **If you are a reviewer** (Codex, Antigravity, or any model asked to review): you are read-only. Do not edit, create, delete, stage or commit files, and do not run commands that change state. Report findings; the implementer fixes them.

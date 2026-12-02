@@ -2,14 +2,11 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { PenTool, Type, CheckCircle2 } from "lucide-react";
-import { Locale } from "@/lib/types";
+import { useLocale } from "@/components/LocaleProvider";
 
 interface SignaturePadProps {
   onChange: (dataUrl: string) => void;
-  clearLabel: string;
-  hintLabel: string;
   defaultTypedName?: string;
-  locale?: Locale;
 }
 
 function renderTypedSignatureToDataUrl(fullName: string): string {
@@ -42,15 +39,14 @@ function renderTypedSignatureToDataUrl(fullName: string): string {
   return canvas.toDataURL("image/png");
 }
 
-export function SignaturePad({
-  onChange,
-  clearLabel,
-  hintLabel,
-  defaultTypedName = "",
-  locale = "en",
-}: SignaturePadProps) {
+/** Draw or type a signature. Labels follow the page language (`intake.sig*`). */
+export function SignaturePad({ onChange, defaultTypedName = "" }: SignaturePadProps) {
+  const { t } = useLocale();
+  const s = t.intake;
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const drawing = useRef(false);
+  // Whether the canvas holds a drawn mark: a tap without movement is not a signature.
+  const stroked = useRef(false);
   const [mode, setMode] = useState<"draw" | "type">("draw");
   const [hasStroke, setHasStroke] = useState(false);
   const [typedSig, setTypedSig] = useState("");
@@ -97,6 +93,7 @@ export function SignaturePad({
     const pt = getPoint(e);
     ctx.lineTo(pt.x, pt.y);
     ctx.stroke();
+    stroked.current = true;
     if (!hasStroke) setHasStroke(true);
   };
 
@@ -104,7 +101,7 @@ export function SignaturePad({
     if (!drawing.current) return;
     drawing.current = false;
     const canvas = canvasRef.current;
-    if (canvas) {
+    if (canvas && stroked.current) {
       onChange(canvas.toDataURL("image/png"));
     }
   };
@@ -116,6 +113,7 @@ export function SignaturePad({
       if (canvas && ctx) {
         ctx.clearRect(0, 0, canvas.width, canvas.height);
       }
+      stroked.current = false;
       setHasStroke(false);
       onChange("");
     } else {
@@ -125,12 +123,14 @@ export function SignaturePad({
   };
 
   const switchMode = (nextMode: "draw" | "type") => {
+    if (nextMode === mode) return;
     setMode(nextMode);
     if (nextMode === "type") {
       const initial = typedSig || defaultTypedName;
       setTypedSig(initial);
       onChange(renderTypedSignatureToDataUrl(initial));
     } else {
+      stroked.current = false;
       setHasStroke(false);
       onChange("");
     }
@@ -138,172 +138,73 @@ export function SignaturePad({
 
   const isSigned = mode === "draw" ? hasStroke : typedSig.trim().length > 0;
 
-  const drawLabel =
-    locale === "zh"
-      ? "手写签名"
-      : locale === "ja"
-        ? "手書きサイン"
-        : locale === "ko"
-          ? "직접 서명"
-          : "Draw Signature";
-
-  const typeLabel =
-    locale === "zh"
-      ? "输入姓名生成电子签"
-      : locale === "ja"
-        ? "名前入力で電子署名"
-        : locale === "ko"
-          ? "이름 입력 전자서명"
-          : "Type to Sign";
-
   return (
-    <div
-      style={{
-        border: "1px solid var(--border-strong)",
-        borderRadius: 14,
-        padding: 16,
-        background: "var(--bg-surface)",
-      }}
-    >
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          flexWrap: "wrap",
-          gap: 10,
-          marginBottom: 12,
-        }}
-      >
-        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <span style={{ fontSize: "0.88rem", fontWeight: 600 }}>{hintLabel}</span>
+    <div className="stack-3">
+      <div className="sig-toolbar">
+        <span className="sig-label" id="signature-label">
+          {s.signBelow}
           {isSigned && (
-            <span id="signature-signed-badge" className="badge badge-sage" style={{ fontSize: "0.72rem" }}>
-              <CheckCircle2 size={12} />
-              {locale === "zh" ? "已签字" : "Signed"}
+            <span id="signature-signed-badge" className="badge badge-sage">
+              <CheckCircle2 size={12} aria-hidden="true" />
+              {s.sigSigned}
             </span>
           )}
-        </div>
+        </span>
 
-        <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-          <button
-            type="button"
-            className={`btn btn-sm ${mode === "draw" ? "btn-primary" : "btn-secondary"}`}
-            style={{ padding: "5px 12px", fontSize: "0.76rem" }}
-            onClick={() => switchMode("draw")}
-          >
-            <PenTool size={13} />
-            {drawLabel}
-          </button>
-          <button
-            type="button"
-            className={`btn btn-sm ${mode === "type" ? "btn-primary" : "btn-secondary"}`}
-            style={{ padding: "5px 12px", fontSize: "0.76rem" }}
-            onClick={() => switchMode("type")}
-          >
-            <Type size={13} />
-            {typeLabel}
-          </button>
-          <button
-            type="button"
-            className="btn btn-ghost btn-sm"
-            onClick={handleClear}
-            id="clear-signature-btn"
-            style={{ fontSize: "0.76rem" }}
-          >
-            {clearLabel}
+        <div className="cluster-tight">
+          <div className="segmented" role="group" aria-label={s.sigMethod}>
+            <button type="button" aria-pressed={mode === "draw"} onClick={() => switchMode("draw")}>
+              <PenTool size={13} aria-hidden="true" /> {s.sigDraw}
+            </button>
+            <button type="button" aria-pressed={mode === "type"} onClick={() => switchMode("type")}>
+              <Type size={13} aria-hidden="true" /> {s.sigType}
+            </button>
+          </div>
+          <button type="button" className="btn btn-quiet btn-sm" onClick={handleClear} id="clear-signature-btn">
+            {s.clearSig}
           </button>
         </div>
       </div>
 
       {mode === "draw" ? (
-        <div className="sig-wrap" style={{ position: "relative" }}>
+        <div className="sig-wrap">
           <canvas
             ref={canvasRef}
             className="sig-canvas"
             id="waiver-signature-canvas"
+            aria-labelledby="signature-label"
             onPointerDown={handlePointerDown}
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerUp}
             onPointerLeave={handlePointerUp}
           />
-          {!hasStroke && (
-            <div
-              style={{
-                position: "absolute",
-                inset: 0,
-                pointerEvents: "none",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                color: "var(--ink-muted)",
-                fontSize: "0.84rem",
-              }}
-            >
-              {locale === "zh"
-                ? "× 请在此处用手指或鼠标手写签名"
-                : locale === "ja"
-                  ? "× ここに指またはマウスでご署名ください"
-                  : locale === "ko"
-                    ? "× 이곳에 손가락이나 마우스로 서명해 주세요"
-                    : "× Sign here with finger or mouse"}
-            </div>
-          )}
+          {!hasStroke && <div className="sig-placeholder">{s.sigPlaceholder}</div>}
         </div>
       ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-          <input
-            type="text"
-            className="input"
-            placeholder={
-              locale === "zh"
-                ? "输入您的全名（如：Alex Chen）"
-                : "Type your full legal name (e.g. Alex Chen)"
-            }
-            value={typedSig}
-            onChange={(e) => {
-              const val = e.target.value;
-              setTypedSig(val);
-              onChange(renderTypedSignatureToDataUrl(val));
-            }}
-          />
-          <div
-            style={{
-              height: 84,
-              borderRadius: 10,
-              border: "1px dashed var(--border-strong)",
-              background: "#ffffff",
-              display: "flex",
-              alignItems: "center",
-              padding: "0 20px",
-              fontFamily: "Georgia, 'Times New Roman', cursive, serif",
-              fontStyle: "italic",
-              fontSize: "1.75rem",
-              color: typedSig.trim() ? "#1c1b19" : "var(--ink-muted)",
-            }}
-          >
-            {typedSig.trim() || "Signature preview"}
+        <div className="stack-2">
+          <div className="field">
+            <label htmlFor="signature-typed-name">{s.sigTypeLabel}</label>
+            <input
+              id="signature-typed-name"
+              type="text"
+              className="input"
+              autoComplete="name"
+              placeholder={s.ownerNamePlaceholder}
+              value={typedSig}
+              onChange={(e) => {
+                const val = e.target.value;
+                setTypedSig(val);
+                onChange(renderTypedSignatureToDataUrl(val));
+              }}
+            />
+          </div>
+          <div className={`sig-typed${typedSig.trim() ? "" : " is-empty"}`} aria-hidden="true">
+            {typedSig.trim() || s.sigPreview}
           </div>
         </div>
       )}
 
-      <div
-        style={{
-          marginTop: 8,
-          fontSize: "0.74rem",
-          color: "var(--ink-muted)",
-          display: "flex",
-          justifyContent: "space-between",
-          flexWrap: "wrap",
-          gap: 6,
-        }}
-      >
-        <span>
-          {locale === "zh"
-            ? "电子签名受法律认可，提交后将自动附上时间戳并与本协议绑定保存。"
-            : "Legally binding electronic signature — automatically timestamped and attached to your salon Prep Card."}
-        </span>
-      </div>
+      <p className="field-help">{s.sigLegal}</p>
     </div>
   );
 }

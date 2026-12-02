@@ -30,7 +30,10 @@ for (const { locale, ownerName } of CASES) {
     const external = trackExternalRequests(page);
     await gotoIntake(page);
 
-    if (locale === "zh") await page.locator("#lang-btn-zh").click();
+    if (locale === "zh") {
+      await page.locator("#lang-menu-btn").click();
+      await page.locator("#lang-btn-zh").click();
+    }
     await expect(page.locator("#intake-step-tab-1")).toHaveText(UI[locale].intake.step1);
 
     // Step 1 runs the coat check on the prefilled sample; step 2 appears when it is done.
@@ -48,6 +51,24 @@ for (const { locale, ownerName } of CASES) {
     await drawSignature(page);
     await expect(page.locator("#signature-signed-badge")).toBeVisible();
 
+    // Consent is never pre-ticked: sending without the ticks shows an error and posts nothing.
+    const matting = page.locator("#clause-matting-checkbox");
+    const cancel = page.locator("#clause-cancel-checkbox");
+    await expect(matting).not.toBeChecked();
+    await expect(cancel).not.toBeChecked();
+    let posts = 0;
+    page.on("request", (r) => {
+      if (r.method() === "POST" && new URL(r.url()).pathname === apiPaths.intakes) posts += 1;
+    });
+    await page.locator("#submit-intake-btn").click();
+    await expect(page.getByText(UI[locale].intake.errClauses)).toBeVisible();
+    expect(posts).toBe(0);
+
+    await matting.check();
+    await cancel.check();
+    // The senior clause appears only for senior or 9+ pets; tick it when the sample is one.
+    const senior = page.locator("#clause-senior-checkbox");
+    if (await senior.isVisible()) await senior.check();
     await page.locator("#submit-intake-btn").click();
     const link = page.locator("#success-view-dashboard");
     await expect(link).toBeVisible();
@@ -95,3 +116,87 @@ for (const { locale, ownerName } of CASES) {
     expect(external).toEqual([]);
   });
 }
+
+/** Clicks from step 1 to step 4 with the prefilled sample, skipping the vaccine upload. */
+async function toStep4(page: import("@playwright/test").Page) {
+  await page.locator("#step1-continue-btn").click();
+  await expect(page.locator("#step2-continue-btn")).toBeVisible();
+  await page.locator("#step2-continue-btn").click();
+  await page.locator("#step3-continue-btn").click();
+  await expect(page.locator("#submit-intake-btn")).toBeVisible();
+}
+
+function countIntakePosts(page: import("@playwright/test").Page): () => number {
+  let posts = 0;
+  page.on("request", (r) => {
+    if (r.method() === "POST" && new URL(r.url()).pathname === apiPaths.intakes) posts += 1;
+  });
+  return () => posts;
+}
+
+test("a tap on the empty signature pad is not a signature", async ({ page }) => {
+  await gotoIntake(page);
+  await toStep4(page);
+  const posts = countIntakePosts(page);
+  await page.locator("#owner-name").fill("E2E Tap Owner");
+  await page.locator("#owner-phone").fill("604-555-0199");
+  await page.locator("#clause-matting-checkbox").check();
+  await page.locator("#clause-cancel-checkbox").check();
+  await page.locator("#waiver-signature-canvas").click({ position: { x: 60, y: 40 } });
+  await expect(page.locator("#signature-signed-badge")).toHaveCount(0);
+  await page.locator("#submit-intake-btn").click();
+  await expect(page.getByText(UI.en.intake.errSignature)).toBeVisible();
+  expect(posts()).toBe(0);
+});
+
+test("'Submit another pet' starts a fresh intake: no ticks, no signature, no owner details", async ({ page }) => {
+  await gotoIntake(page);
+  await toStep4(page);
+  await page.locator("#owner-name").fill("E2E First Owner");
+  await page.locator("#owner-phone").fill("604-555-0111");
+  await page.locator("#clause-matting-checkbox").check();
+  await page.locator("#clause-cancel-checkbox").check();
+  await drawSignature(page);
+  await page.locator("#submit-intake-btn").click();
+  await expect(page.locator("#success-view-dashboard")).toBeVisible();
+
+  await page.locator("#success-submit-another").click();
+  await expect(page.locator("#intake-step-tab-1")).toHaveAttribute("aria-current", "step");
+  await toStep4(page);
+  await expect(page.locator("#clause-matting-checkbox")).not.toBeChecked();
+  await expect(page.locator("#clause-cancel-checkbox")).not.toBeChecked();
+  await expect(page.locator("#signature-signed-badge")).toHaveCount(0);
+  await expect(page.locator("#owner-name")).toHaveValue("");
+
+  // Ticks and contact details alone are not enough: the first pet's signature is gone.
+  const posts = countIntakePosts(page);
+  await page.locator("#owner-name").fill("E2E Second Owner");
+  await page.locator("#owner-phone").fill("604-555-0122");
+  await page.locator("#clause-matting-checkbox").check();
+  await page.locator("#clause-cancel-checkbox").check();
+  await page.locator("#submit-intake-btn").click();
+  await expect(page.getByText(UI.en.intake.errSignature)).toBeVisible();
+  expect(posts()).toBe(0);
+});
+
+test("choosing another sample pet drops the previous pet's vaccine record", async ({ page }) => {
+  await gotoIntake(page);
+  await page.locator("#step1-continue-btn").click();
+  await page.locator("#step2-continue-btn").click();
+  await page.locator("#sample-vaccine-btn").click();
+  await expect(page.locator("#step3-continue-btn")).toHaveText(UI.en.intake.continue);
+
+  await page.locator("#intake-step-tab-1").click();
+  await page.locator("#sample-dog-mochi").click();
+  await page.locator("#intake-step-tab-3").click();
+  await expect(page.locator("#step3-continue-btn")).toHaveText(UI.en.intake.skipVaccine);
+});
+
+test("an empty pet name stops on step 1 with its own message", async ({ page }) => {
+  await gotoIntake(page);
+  await page.locator("#pet-name").fill("");
+  await page.locator("#step1-continue-btn").click();
+  await expect(page.getByText(UI.en.intake.errPetName)).toBeVisible();
+  await expect(page.locator("#intake-step-tab-1")).toHaveAttribute("aria-current", "step");
+  await expect(page.locator("#pet-name")).toBeFocused();
+});

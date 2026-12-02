@@ -1,0 +1,429 @@
+/* Pet-owner intake (salon shell). */
+.intake-shell {
+  padding-block: var(--space-8) var(--space-16);
+}
+
+.intake-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.intake-head p {
+  color: var(--ink-secondary);
+  max-width: var(--measure);
+}
+
+.stepper {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.stepper > li {
+  display: flex;
+  min-width: 0;
+}
+
+.step-tab {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: var(--tap);
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-muted);
+  font-size: var(--text-ui);
+  font-weight: 600;
+  color: var(--ink-secondary);
+  text-align: center;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+}
+
+.step-tab:disabled {
+  cursor: default;
+}
+
+.step-tab.active,
+.step-tab[aria-current="step"] {
+  background: var(--ink-primary);
+  color: var(--bg-canvas);
+  border-color: var(--ink-primary);
+}
+
+.step-tab.done {
+  background: var(--sage-soft);
+  color: var(--sage);
+  border-color: transparent;
+}
+
+@media (max-width: 640px) {
+  .stepper {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.upload-dropzone {
+  display: block;
+  border: 1.5px dashed var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--bg-canvas);
+  padding: var(--space-5);
+  cursor: pointer;
+  transition: border-color 0.18s ease, background-color 0.18s ease;
+}
+
+.upload-dropzone:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.upload-dropzone[aria-disabled="true"] {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.upload-dropzone[aria-disabled="true"]:hover {
+  border-color: var(--border-strong);
+  background: var(--bg-canvas);
+}
+
+/* The file inputs are visually hidden but focusable: the ring is drawn on the visible control. */
+.upload-dropzone:focus-within,
+.upload-btn:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.upload-body {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.upload-thumbs {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-shrink: 0;
+}
+
+.upload-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.upload-title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 600;
+}
+
+.upload-title svg {
+  flex-shrink: 0;
+  color: var(--accent);
+}
+
+.upload-status {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+  font-size: var(--text-ui);
+  font-weight: 600;
+  color: var(--ink-secondary);
+}
+
+.upload-status svg {
+  flex-shrink: 0;
+  margin-top: 3px;
+}
+
+.upload-status.is-ok {
+  color: var(--sage);
+}
+
+.upload-status.is-warn {
+  color: var(--amber);
+}
+
+.upload-thumb {
+  width: 120px;
+  height: 90px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-hairline);
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.upload-crop {
+  width: 64px;
+  height: 64px;
+  border-radius: var(--radius-sm);
+  border: 2px solid var(--sage);
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+@media (max-width: 640px) {
+  .upload-body {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .upload-thumb {
+    width: 88px;
+    height: 66px;
+  }
+
+  .upload-crop {
+    width: 48px;
+    height: 48px;
+  }
+}
+
+.field-grid > .field-full {
+  grid-column: 1 / -1;
+}
+
+.sample-chip-breed {
+  color: var(--ink-muted);
+  font-weight: 500;
+}
+
+.estimate-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+}
+
+.estimate-head .card-title {
+  font-size: var(--text-body);
+}
+
+/* A price range with its currency needs ~160px; narrower panels stack the figures. */
+.intake-shell .estimate {
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+}
+
+.estimate-note {
+  font-size: var(--text-ui);
+  color: var(--ink-secondary);
+}
+
+.vaccine-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+}
+
+.preset-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.preset-option {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.preset-option:hover {
+  border-color: var(--ink-secondary);
+}
+
+.preset-option.selected,
+.preset-option[aria-pressed="true"] {
+  border-color: var(--ink-primary);
+  background: var(--bg-muted);
+  box-shadow: inset 0 0 0 1px var(--ink-primary);
+}
+
+.preset-title {
+  font-size: var(--text-body);
+  font-weight: 600;
+}
+
+.preset-desc {
+  font-size: var(--text-sm);
+  color: var(--ink-secondary);
+}
+
+@media (max-width: 640px) {
+  .preset-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.agreement-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+}
+
+.agreement-title {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  font-size: var(--text-ui);
+  font-weight: 600;
+  min-width: 0;
+}
+
+.agreement-title svg {
+  flex-shrink: 0;
+  margin-top: 3px;
+  color: var(--accent);
+}
+
+.agreement-box {
+  max-height: 220px;
+  overflow-y: auto;
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-muted);
+  font-family: var(--font-sans);
+  font-size: var(--text-ui);
+  line-height: 1.7;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.agreement-box.expanded {
+  max-height: none;
+}
+
+/* The text the owner signs is body copy: full body size on a phone (checklist: >=15px). */
+@media (max-width: 640px) {
+  .agreement-box,
+  .intake-shell .check-row {
+    font-size: var(--text-body);
+  }
+}
+
+.agreement-box.on-surface {
+  background: var(--bg-surface);
+}
+
+/* Signature pad */
+.sig-toolbar .segmented button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.sig-label {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  font-size: var(--text-ui);
+  font-weight: 600;
+}
+
+.sig-wrap {
+  position: relative;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  overflow: hidden;
+}
+
+.sig-placeholder {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-4);
+  text-align: center;
+  font-size: var(--text-ui);
+  color: var(--ink-muted);
+  pointer-events: none;
+}
+
+.sig-typed {
+  display: flex;
+  align-items: center;
+  min-height: 84px;
+  padding: 0 var(--space-5);
+  border-radius: var(--radius-sm);
+  border: 1px dashed var(--border-strong);
+  background: var(--bg-surface);
+  font-family: Georgia, "Times New Roman", cursive, serif;
+  font-style: italic;
+  font-size: var(--text-page);
+  color: var(--ink-primary);
+  overflow-wrap: anywhere;
+}
+
+.sig-typed.is-empty {
+  color: var(--ink-muted);
+  font-size: var(--text-body);
+}
+
+.sig-canvas {
+  width: 100%;
+  height: 150px;
+  display: block;
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.sig-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.success-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  text-align: center;
+}
+
+.success-head p {
+  color: var(--ink-secondary);
+  max-width: 34em;
+}
+
+/* A primary button inside a notice keeps its own colors (the notice styles plain links). */
+.success-mark {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--sage-soft);
+  color: var(--sage);
+}
+
