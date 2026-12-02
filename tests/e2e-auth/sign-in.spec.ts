@@ -182,6 +182,8 @@ test("12. an address with + survives the link, encoded or literal", async () => 
   await signIn(page, email);
 
   // Supabase may put the address into the link as is: a literal "+" must stay "+".
+  // Signed out first: /login sends a signed-in visitor straight on to /dashboard.
+  await context.clearCookies();
   const literal = `e2e+${randomUUID().slice(0, 8)}@example.test`;
   const mail = await requestEmail(page, literal);
   await page.goto(`/auth/confirm#email=${mail.email}&code=${mail.code}`);
