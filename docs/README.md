@@ -2,7 +2,7 @@
 
 This `docs/` directory archives the complete market research, bilingual industry glossary, competitive analysis, product strategy decisions, integration architecture, and deployment notes behind **GroomShield** ([groomshield.aokanalab.com](https://groomshield.aokanalab.com); the old `coatshield.vercel.app` redirects there).
 
-> **Naming:** the product was renamed from CoatShield to GroomShield on 2026-12-01. The repository, Vercel project, database names, the `COATSHIELD_DATA_DIR` variable and browser storage keys keep the old `coatshield` identifier on purpose; see [`docs/plans/2026-12-02-rename-groomshield.md`](./plans/2026-12-02-rename-groomshield.md).
+> **Naming:** the product was renamed from CoatShield to GroomShield on 2026-12-01. The repository, database names, the `COATSHIELD_DATA_DIR` variable and browser storage keys keep the old `coatshield` identifier on purpose; see [`docs/plans/2026-12-02-rename-groomshield.md`](./plans/2026-12-02-rename-groomshield.md).
 
 ---
 

@@ -74,7 +74,7 @@ Implemented in `src/server/ai/provider.ts` using native `fetch` (zero heavy SDK 
 
 ## 5. Production Deployment & Git SHA-256 Engineering Note
 
-* **Live Production URL:** [https://groomshield.aokanalab.com](https://groomshield.aokanalab.com) (the old `coatshield.vercel.app` answers `308` to the same path there).
+* **Live Production URL:** [https://groomshield.aokanalab.com](https://groomshield.aokanalab.com) (the old `coatshield.vercel.app` was retired on 2026-12-07, with no redirect).
 * **Hosting (since 2026-12-07):** a Cloudflare Worker (`groomshield`) built with OpenNext (`@opennextjs/cloudflare`) and deployed from GitHub Actions (**Deploy (Cloudflare)**, `.github/workflows/deploy-cloudflare.yml`); plan `docs/plans/2026-12-07-cloudflare-workers.md`. Production data is in Supabase Postgres; on Workers the JSON demo store is memory only.
 * **Serverless Storage (`src/server/repos/json/store.ts`), historical (Vercel):**
   - On Vercel's read-only `/var/task` Lambda filesystem, `store.ts` automatically writes to `/tmp/coatshield-store.json` with an in-memory fallback (`memoryFallback`) so demo submissions never throw `EROFS`.
