@@ -23,10 +23,7 @@ export async function ensureDemoSession(): Promise<string> {
   if (existing) return existing.sid;
 
   const sid = newDemoSid(now);
-  const secure =
-    serverEnv.isVercel() ||
-    serverEnv.isCloudflare() ||
-    (await headers()).get("x-forwarded-proto") === "https";
+  const secure = serverEnv.isCloudflare() || (await headers()).get("x-forwarded-proto") === "https";
   store.set(DEMO_COOKIE, sid, {
     httpOnly: true,
     sameSite: "lax",

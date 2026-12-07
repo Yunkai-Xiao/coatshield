@@ -1,7 +1,7 @@
 import "server-only";
 
 // The only file in src/server that reads process.env or detects the runtime (lint enforces the
-// process.env part). Values are read at call time, so tests and serverless instances see the
+// process.env part). Values are read at call time, so tests and every instance see the
 // current environment.
 
 export type AiKeyProvider = "gemini" | "openai" | "anthropic";
@@ -35,12 +35,6 @@ export const serverEnv = {
           ? process.env.OPENAI_MODEL
           : process.env.ANTHROPIC_MODEL;
     return override || MODEL_DEFAULTS[provider];
-  },
-  isVercel(): boolean {
-    return Boolean(process.env.VERCEL);
-  },
-  isServerless(): boolean {
-    return Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
   },
   /** True inside the Cloudflare Workers runtime (workerd), deployed or under `wrangler dev`. */
   isCloudflare(): boolean {

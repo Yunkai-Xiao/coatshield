@@ -4,21 +4,12 @@
 export const SITE_NAME = "GroomShield";
 
 function resolveSiteUrl(): string {
-  const explicit = process.env.NEXT_PUBLIC_SITE_URL;
-  const vercel = process.env.VERCEL_PROJECT_PRODUCTION_URL;
-  const url = explicit || (vercel ? `https://${vercel}` : "http://localhost:3000");
+  const url = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
   return url.replace(/\/+$/, "");
 }
 
 /** Absolute origin of the canonical site, without a trailing slash. */
 export const SITE_URL = resolveSiteUrl();
-
-/**
- * True for production and for local builds; false for Vercel preview/development
- * deployments, which must never be indexed.
- */
-export const IS_INDEXABLE_DEPLOYMENT =
-  !process.env.VERCEL_ENV || process.env.VERCEL_ENV === "production";
 
 /**
  * Shows the "Sign in" links in the header, mobile menu and footer. Build-time and public: set

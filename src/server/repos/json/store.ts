@@ -6,8 +6,9 @@
 // cards. A visitor's view = seed (with their patches) + their own intakes, so nothing a
 // visitor does is visible to anyone else.
 //
-// Not guaranteed (acceptable for a demo; Phase 3 replaces this with a database):
-// serverless instances each have their own /tmp, and a cold start wipes it.
+// Not guaranteed (acceptable for a demo; with DATABASE_URL set, Postgres replaces this store):
+// on Node the file is ./data/coatshield-store-v3.json (COATSHIELD_DATA_DIR in tests); if it cannot
+// be written, the copy in memory is used until a write succeeds.
 // On Cloudflare Workers there is no durable filesystem: the store lives in the isolate's memory
 // only (the demo fallback without DATABASE_URL; production uses Postgres) and never calls fs.
 import "server-only";
@@ -49,9 +50,8 @@ interface StoreData {
   sandboxes: Record<string, Sandbox>;
 }
 
-const IS_SERVERLESS = serverEnv.isServerless();
 const FS_AVAILABLE = !serverEnv.isCloudflare();
-const DATA_DIR = serverEnv.dataDirOverride() || (IS_SERVERLESS ? "/tmp" : path.join(process.cwd(), "data"));
+const DATA_DIR = serverEnv.dataDirOverride() || path.join(process.cwd(), "data");
 const STORE_FILE = path.join(DATA_DIR, "coatshield-store-v3.json");
 // The pre-sandbox store held every visitor's submissions in one shared file.
 const LEGACY_STORE_FILE = path.join(DATA_DIR, "coatshield-store-v2.json");

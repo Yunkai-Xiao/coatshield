@@ -14,8 +14,6 @@ const dataDir = path.join(os.tmpdir(), `coatshield-test-${randomUUID()}`);
 process.env.COATSHIELD_DATA_DIR = dataDir;
 process.env.AI_PROVIDER = "demo";
 for (const name of [
-  "VERCEL",
-  "AWS_LAMBDA_FUNCTION_NAME",
   "GEMINI_API_KEY",
   "OPENAI_API_KEY",
   "ANTHROPIC_API_KEY",

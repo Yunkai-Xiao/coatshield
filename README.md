@@ -47,12 +47,12 @@ The public intake and Groomer Desk are a sandboxed demo ([plan](./docs/plans/202
 * **Validated API.** Every route validates its body with zod schemas in `src/shared/schemas/` and caps body size (≤ 1.2 MB). The server recomputes the coat assessment, status and vaccine status instead of trusting the client.
 * **Photos are downsized in the browser** (1280 px JPEG) before upload; in demo mode no photo or vaccine document is sent for analysis.
 * **Two storage modes, one switch (`DATABASE_URL`).**
-  * **Unset: JSON demo store.** Data lives in one serverless instance's `/tmp` (locally `./data`) and can reset at any time (cold start, redeploy).
+  * **Unset: JSON demo store.** On Node data is saved to `./data/coatshield-store-v3.json` (tests point `COATSHIELD_DATA_DIR` at a temporary directory) and survives a restart; if that file cannot be written, and always on Cloudflare Workers, data lives only in memory and can reset at any time (restart, new isolate, redeploy).
   * **Set: Postgres** (Supabase in production, behind our own server code; see [Database](#database)). Cards survive cold starts and redeploys and every instance sees them. On a visitor's first write, the three sample cards are copied into their sandbox; expired sandboxes are deleted when the next one is created. If the database is configured but unreachable the API answers `503 service_unavailable`; it never falls back to the JSON store.
 
 ## SEO & AEO
 
-Plan: [`docs/plans/2026-12-01-seo-aeo-phase-1.md`](./docs/plans/2026-12-01-seo-aeo-phase-1.md). Optional env vars (see `.env.example`): `NEXT_PUBLIC_SITE_URL` (canonical origin; set by the deploy workflow; falls back to Vercel's production URL on a Vercel build, then `http://localhost:3000`), `GOOGLE_SITE_VERIFICATION`, `BING_SITE_VERIFICATION`. Preview deployments are `noindex` and disallow all crawlers. Marketing copy lives in `src/content/` (zh / ja / ko need a native-speaker review: see `REVIEW_STATUS`).
+Plan: [`docs/plans/2026-12-01-seo-aeo-phase-1.md`](./docs/plans/2026-12-01-seo-aeo-phase-1.md). Optional env vars (see `.env.example`): `NEXT_PUBLIC_SITE_URL` (canonical origin; set by the deploy workflow; falls back to `http://localhost:3000`), `GOOGLE_SITE_VERIFICATION`, `BING_SITE_VERIFICATION`. Every build is indexable: there are no preview deployments (`wrangler.jsonc`); private pages carry their own `noindex`. Marketing copy lives in `src/content/` (zh / ja / ko need a native-speaker review: see `REVIEW_STATUS`).
 
 ## Analytics
 

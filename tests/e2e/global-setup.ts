@@ -33,8 +33,6 @@ function serverEnv(dataDir: string): NodeJS.ProcessEnv {
     SUPABASE_PUBLISHABLE_KEY: "",
     AUTH_TEST_LOGIN_EMAIL: "",
     AUTH_TEST_LOGIN_PASSWORD: "",
-    // The build is indexable (IS_INDEXABLE_DEPLOYMENT), even if the shell sets VERCEL_ENV.
-    VERCEL_ENV: "",
     COATSHIELD_DATA_DIR: dataDir,
     NEXT_TELEMETRY_DISABLED: "1",
   };
@@ -59,11 +57,11 @@ export default async function globalSetup(config: FullConfig): Promise<() => Pro
 
   // CI builds in its own step. Locally build first; E2E_SKIP_BUILD=1 reuses .next.
   if (!process.env.CI && process.env.E2E_SKIP_BUILD !== "1") {
-    // Analytics and the navbar's Sign-in link are decided at build time: build with both off.
+    // The navbar's Sign-in link is decided at build time: build with it off.
     const build = spawnSync(process.execPath, [NEXT_BIN, "build"], {
       cwd: ROOT,
       stdio: "inherit",
-      env: { ...process.env, VERCEL_ENV: "", NEXT_PUBLIC_SIGN_IN_ENABLED: "" },
+      env: { ...process.env, NEXT_PUBLIC_SIGN_IN_ENABLED: "" },
     });
     if (build.status !== 0) throw new Error(`next build failed (exit ${build.status})`);
   }

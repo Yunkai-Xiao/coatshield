@@ -52,6 +52,8 @@ const mustFail: [string, string][] = [
   ["src/lib/seo/site.ts", 'export const x = process.env["NEXT_PUBLIC_SITE_URL"];\n'],
   ["src/lib/seo/metadata.ts", "const { GEMINI_API_KEY } = process.env;\nexport const x = GEMINI_API_KEY;\n"],
   ["src/lib/seo/metadata.ts", "const env = process.env;\nexport const x = env.NEXT_PUBLIC_SITE_URL;\n"],
+  ["src/lib/seo/site.ts", "export const x = process.env.VERCEL_ENV;\n"],
+  ["src/lib/seo/metadata.ts", "export const x = process.env.VERCEL_PROJECT_PRODUCTION_URL;\n"],
   // Content and SEO code must not import app code (blocks 3 and 4 keep block 2's rule).
   ["src/content/zz-probe.ts", 'import Page from "@/app/(default)/page";\nexport const x = Page;\n'],
   ["src/lib/seo/zz-probe.ts", 'import Page from "@/app/(default)/page";\nexport const x = Page;\n'],
@@ -144,7 +146,7 @@ const mustPass: [string, string][] = [
   ["src/lib/seo/site.ts", "export const x = process.env.NEXT_PUBLIC_SITE_URL;\n"],
   [
     "src/lib/seo/metadata.ts",
-    "export const x = [\n  process.env.VERCEL_ENV,\n  process.env.VERCEL_PROJECT_PRODUCTION_URL,\n  process.env.GOOGLE_SITE_VERIFICATION,\n  process.env.BING_SITE_VERIFICATION,\n];\n",
+    "export const x = [\n  process.env.NEXT_PUBLIC_SIGN_IN_ENABLED,\n  process.env.GOOGLE_SITE_VERIFICATION,\n  process.env.BING_SITE_VERIFICATION,\n];\n",
   ],
   ["src/server/services/zz-probe.ts", 'export const f = () => import("../repos/types");\n'],
   ["src/app/api/v1/zz/route.ts", 'export const f = () => import("@/server/container");\n'],

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import type { Locale } from "@/lib/types";
-import { IS_INDEXABLE_DEPLOYMENT, SITE_NAME, SITE_URL } from "./site";
+import { SITE_NAME, SITE_URL } from "./site";
 import { languageAlternates, localizedPath, MARKETING_LOCALES, OG_LOCALE } from "./locales";
 
 /** <title> of each language's home page (also the default title in that root layout). */
@@ -22,9 +22,7 @@ export function baseMetadata(locale: Locale): Metadata {
       google: process.env.GOOGLE_SITE_VERIFICATION || undefined,
       other: bing ? { "msvalidate.01": bing } : undefined,
     },
-    robots: IS_INDEXABLE_DEPLOYMENT
-      ? { index: true, follow: true }
-      : { index: false, follow: false },
+    robots: { index: true, follow: true },
   };
 }
 

@@ -22,17 +22,6 @@ describe("serverEnv", () => {
     expect(serverEnv.aiProvider()).toBe("gemini");
   });
 
-  test("isServerless follows VERCEL and AWS_LAMBDA_FUNCTION_NAME", () => {
-    expect(serverEnv.isServerless()).toBe(false);
-    vi.stubEnv("VERCEL", "1");
-    expect(serverEnv.isServerless()).toBe(true);
-    expect(serverEnv.isVercel()).toBe(true);
-    vi.unstubAllEnvs();
-    vi.stubEnv("AWS_LAMBDA_FUNCTION_NAME", "fn");
-    expect(serverEnv.isServerless()).toBe(true);
-    expect(serverEnv.isVercel()).toBe(false);
-  });
-
   test("model defaults and overrides", () => {
     for (const name of ["GEMINI_MODEL", "OPENAI_MODEL", "ANTHROPIC_MODEL"]) vi.stubEnv(name, undefined);
     expect(serverEnv.aiModel("gemini")).toBe("gemini-2.5-flash");

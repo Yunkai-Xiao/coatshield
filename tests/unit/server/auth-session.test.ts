@@ -37,8 +37,8 @@ describe("authCookies().clientIp()", () => {
   });
 });
 
-describe("cookies are Secure on Cloudflare without x-forwarded-proto", () => {
-  test("session cookie", async () => {
+describe("cookie Secure flag", () => {
+  test("session cookie: Secure on Cloudflare without x-forwarded-proto", async () => {
     onCloudflare();
     const v = visitor();
     await runAsVisitor(v, () => authCookies().set("t", new Date(Date.now() + 60_000)));
@@ -46,7 +46,7 @@ describe("cookies are Secure on Cloudflare without x-forwarded-proto", () => {
     expect(call?.options).toMatchObject({ secure: true, httpOnly: true, sameSite: "lax" });
   });
 
-  test("demo cookie", async () => {
+  test("demo cookie: Secure on Cloudflare without x-forwarded-proto", async () => {
     onCloudflare();
     const v = visitor();
     await runAsVisitor(v, () => ensureDemoSession());
@@ -54,10 +54,25 @@ describe("cookies are Secure on Cloudflare without x-forwarded-proto", () => {
     expect(call?.options).toMatchObject({ secure: true, httpOnly: true });
   });
 
-  test("off Cloudflare and Vercel, plain http stays not Secure", async () => {
-    vi.stubEnv("VERCEL", "");
+  test("off Cloudflare, plain http: the demo cookie is not Secure", async () => {
     const v = visitor();
     await runAsVisitor(v, () => ensureDemoSession());
-    expect(v.setCalls[0].options).toMatchObject({ secure: false });
+    const call = v.setCalls.find((c) => c.name === DEMO_COOKIE);
+    expect(call?.options).toMatchObject({ secure: false });
+  });
+
+  test("off Cloudflare, plain http: the session cookie is not Secure", async () => {
+    const v = visitor();
+    await runAsVisitor(v, () => authCookies().set("t", new Date(Date.now() + 60_000)));
+    const call = v.setCalls.find((c) => c.name === SESSION_COOKIE);
+    expect(call?.options).toMatchObject({ secure: false });
+  });
+
+  test("off Cloudflare behind an HTTPS proxy: the session cookie is Secure", async () => {
+    setRequestHeaders({ "x-forwarded-proto": "https" });
+    const v = visitor();
+    await runAsVisitor(v, () => authCookies().set("t", new Date(Date.now() + 60_000)));
+    const call = v.setCalls.find((c) => c.name === SESSION_COOKIE);
+    expect(call?.options).toMatchObject({ secure: true });
   });
 });

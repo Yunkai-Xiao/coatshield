@@ -26,10 +26,7 @@ export interface AuthCookies {
 const NEXT_MAX_AGE_S = 60 * 60;
 
 async function baseOptions() {
-  const secure =
-    serverEnv.isVercel() ||
-    serverEnv.isCloudflare() ||
-    (await headers()).get("x-forwarded-proto") === "https";
+  const secure = serverEnv.isCloudflare() || (await headers()).get("x-forwarded-proto") === "https";
   return { httpOnly: true, sameSite: "lax" as const, path: "/", secure };
 }
 

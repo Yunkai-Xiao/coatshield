@@ -198,8 +198,6 @@ const ONLY_PROXY_IMPORTS = { regex: "^(?!(next/server|@/shared/auth/constants)$)
 const PUBLIC_SEO_ENV = [
   "NEXT_PUBLIC_SITE_URL",
   "NEXT_PUBLIC_SIGN_IN_ENABLED",
-  "VERCEL_PROJECT_PRODUCTION_URL",
-  "VERCEL_ENV",
   "GOOGLE_SITE_VERIFICATION",
   "BING_SITE_VERIFICATION",
 ];
@@ -366,7 +364,7 @@ const eslintConfig = defineConfig([
     patterns: [SERVER, NO_APP, AI_MODELS],
     syntax: [NO_DYNAMIC_SERVER],
   }),
-  // 4. The two SEO files that read public, non-secret env vars (site URL, Vercel environment,
+  // 4. The two SEO files that read public, non-secret env vars (site URL, the Sign-in link switch,
   //    search-console verification tokens rendered as public meta tags): an allowlist, not NO_ENV.
   boundary(["src/lib/seo/site.ts", "src/lib/seo/metadata.ts"], {
     patterns: [SERVER, NO_APP, AI_MODELS],
