@@ -23,7 +23,8 @@ const KEPT_IDENTIFIER_FILES = [
 ];
 
 const OLD_NAME_ANY_CASE = /coat[\s_-]?shield/i;
-// Case-sensitive: the site URL (coatshield.vercel.app) legitimately contains the lowercase form.
+// Case-sensitive: the old site URL (coatshield.vercel.app, now a redirect) and internal identifiers
+// legitimately contain the lowercase form.
 const OLD_NAME_VISIBLE = /Coat ?Shield/;
 
 function sourceFiles(dir: string): string[] {

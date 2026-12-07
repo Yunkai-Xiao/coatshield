@@ -16,7 +16,7 @@ afterEach(() => {
 });
 
 describe("isConnectionError", () => {
-  test.each(["QUEUE_TIMEOUT", "QUERY_TIMEOUT", "CONNECT_TIMEOUT", "CONNECTION_CLOSED", "ECONNRESET", "08006", "57P01", "53300"])(
+  test.each(["QUEUE_TIMEOUT", "QUERY_TIMEOUT", "TLS_HANDSHAKE_FAILED", "CONNECT_TIMEOUT", "CONNECTION_CLOSED", "ECONNRESET", "08006", "57P01", "53300"])(
     "%s is a connection error",
     (code) => expect(isConnectionError(coded(code))).toBe(true)
   );

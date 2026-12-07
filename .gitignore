@@ -21,6 +21,11 @@
 /.next/
 /out/
 
+# cloudflare workers (opennext build output, wrangler state, local worker secrets)
+/.open-next/
+/.wrangler/
+.dev.vars*
+
 # production
 /build
 

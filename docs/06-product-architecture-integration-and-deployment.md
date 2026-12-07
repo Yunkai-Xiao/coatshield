@@ -74,13 +74,12 @@ Implemented in `src/server/ai/provider.ts` using native `fetch` (zero heavy SDK 
 
 ## 5. Production Deployment & Git SHA-256 Engineering Note
 
-* **Live Production URL:** [https://coatshield.vercel.app](https://coatshield.vercel.app)
-* **Serverless Storage (`src/server/repos/json/store.ts`):**
+* **Live Production URL:** [https://groomshield.aokanalab.com](https://groomshield.aokanalab.com) (the old `coatshield.vercel.app` answers `308` to the same path there).
+* **Hosting (since 2026-12-07):** a Cloudflare Worker (`groomshield`) built with OpenNext (`@opennextjs/cloudflare`) and deployed from GitHub Actions (**Deploy (Cloudflare)**, `.github/workflows/deploy-cloudflare.yml`); plan `docs/plans/2026-12-07-cloudflare-workers.md`. Production data is in Supabase Postgres; on Workers the JSON demo store is memory only.
+* **Serverless Storage (`src/server/repos/json/store.ts`), historical (Vercel):**
   - On Vercel's read-only `/var/task` Lambda filesystem, `store.ts` automatically writes to `/tmp/coatshield-store.json` with an in-memory fallback (`memoryFallback`) so demo submissions never throw `EROFS`.
   - **Next Step Before First Paying Salon:** Replace `store.ts` with **Supabase (Postgres + Storage)** free tier + Clerk/Supabase Auth so salon data persists permanently across serverless cold starts.
-* **Why GitHub Auto-Clone Initially Failed on Vercel (Important Repo Note):**
+* **Why deploys run in GitHub Actions (Git SHA-256, Important Repo Note):**
   - `Yunkai-Xiao/coatshield` was initialized on GitHub with Git's newer **`extensions.objectformat=sha256`** hash format (`git rev-parse --show-object-format` → `sha256`).
   - As of late 2026, Vercel's GitHub webhook cloner only supports standard `sha1` Git repos (`Cloning failed: There was a permanent problem cloning the repo`), whereas deploying via **Vercel CLI (`npx vercel --prod`)** uploads source files directly and builds in ~26 seconds!
-  - **How to deploy future updates:**
-    - Run `npx vercel --prod` from the repo directory, **OR**
-    - If you want automatic GitHub-push deployments on Vercel, create a fresh GitHub repository initialized with default **SHA-1** format, push this tree there, and connect that SHA-1 repo in Vercel Project Settings → Git.
+  - The same limit rules out Cloudflare's Git integration, but GitHub Actions clones the repository fine, so production is built and deployed there: GitHub → Actions → **Deploy (Cloudflare)** → Run workflow on `main` (see `README.md`, Deploys).

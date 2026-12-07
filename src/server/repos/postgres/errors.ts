@@ -12,6 +12,8 @@ const CONNECTION_CODES = new Set([
   "CONNECT_TIMEOUT",
   "QUEUE_TIMEOUT",
   "QUERY_TIMEOUT",
+  // Workers (postgres.js workerd build, src/cf.js): the TLS handshake did not complete.
+  "TLS_HANDSHAKE_FAILED",
   "ECONNREFUSED",
   "ECONNRESET",
   "ENOTFOUND",

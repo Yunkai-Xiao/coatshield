@@ -21,17 +21,9 @@ export const IS_INDEXABLE_DEPLOYMENT =
   !process.env.VERCEL_ENV || process.env.VERCEL_ENV === "production";
 
 /**
- * True only on Vercel production and preview deployments: renders Vercel Web Analytics and
- * Speed Insights (src/components/VercelInsights.tsx). False locally, in CI, in the browser tests
- * and under `vercel dev`, so no analytics script is requested there. Evaluated at build time.
- */
-export const ANALYTICS_ENABLED =
-  process.env.VERCEL_ENV === "production" || process.env.VERCEL_ENV === "preview";
-
-/**
  * Shows the "Sign in" links in the header, mobile menu and footer. Build-time and public: set
- * NEXT_PUBLIC_SIGN_IN_ENABLED=1 in Vercel together with the Supabase variables when salon accounts
- * open. The navbar still never calls /api/v1/me; /login works by URL either way.
+ * NEXT_PUBLIC_SIGN_IN_ENABLED=1 in the deploy workflow's build environment together with the
+ * Supabase variables when salon accounts open. The navbar still never calls /api/v1/me; /login works by URL either way.
  */
 export const SIGN_IN_LINK_ENABLED = process.env.NEXT_PUBLIC_SIGN_IN_ENABLED === "1";
 

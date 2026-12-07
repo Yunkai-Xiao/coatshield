@@ -1,8 +1,8 @@
 # GroomShield — Research, Strategy & Architecture Documentation
 
-This `docs/` directory archives the complete market research, bilingual industry glossary, competitive analysis, product strategy decisions, integration architecture, and deployment notes behind **GroomShield** ([coatshield.vercel.app](https://coatshield.vercel.app)).
+This `docs/` directory archives the complete market research, bilingual industry glossary, competitive analysis, product strategy decisions, integration architecture, and deployment notes behind **GroomShield** ([groomshield.aokanalab.com](https://groomshield.aokanalab.com); the old `coatshield.vercel.app` redirects there).
 
-> **Naming:** the product was renamed from CoatShield to GroomShield on 2026-12-01. The repository, Vercel project, production hostname, database names, the `COATSHIELD_DATA_DIR` variable and browser storage keys keep the old `coatshield` identifier on purpose; see [`docs/plans/2026-12-02-rename-groomshield.md`](./plans/2026-12-02-rename-groomshield.md).
+> **Naming:** the product was renamed from CoatShield to GroomShield on 2026-12-01. The repository, Vercel project, database names, the `COATSHIELD_DATA_DIR` variable and browser storage keys keep the old `coatshield` identifier on purpose; see [`docs/plans/2026-12-02-rename-groomshield.md`](./plans/2026-12-02-rename-groomshield.md).
 
 ---
 
@@ -34,7 +34,7 @@ This `docs/` directory archives the complete market research, bilingual industry
    - **Plugin / Integration Roadmap** for MoeGo, Square Appointments, Vagaro, and Setmore (SMS link injection → Chrome Extension calendar overlay → Square/Webhook sync).
    - **Photo-First AI Breed Auto-Detection + Structured Selector** design.
    - **Strict Audience Separation**: White-labeled, warm zero-shame Pet Parent intake vs. blunt operational triage in the Private Groomer Prep Desk.
-   - Vision AI unit economics (~$0.40–$3.50 per 1,000 intakes) and **Vercel + Git SHA-256 deployment guide**.
+   - Vision AI unit economics (~$0.40–$3.50 per 1,000 intakes) and **deployment notes (Cloudflare Workers via GitHub Actions; why Git SHA-256 rules out Git integrations)**.
 
 7. **[07 — Engineering & Product Handoff: Remaining Work & Next Steps](./07-handoff-roadmap-and-next-steps.md)**
    - **Start here if taking over the codebase:** Complete codebase directory map, Git SHA-256 deployment note, ready-to-run **Supabase Postgres multi-tenant SQL schema + RLS policies**, Salon Auth vs. `/demo` vs. passwordless Pet Parent architecture, live Vision AI & rate-limiting checklist, and the **SEO + AEO** growth backlog.

@@ -1,0 +1,17 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "groomshield",
+  "main": "cloudflare/worker.mjs",
+  "compatibility_date": "2026-11-15",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "groomshield" }],
+  "routes": [{ "pattern": "groomshield.aokanalab.com", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false,
+  "placement": { "region": "aws:us-west-2" },
+  "observability": { "enabled": true },
+  "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "00000000000000000000000000000000" }],
+  "vars": { "AI_PROVIDER": "demo" },
+  "dev": { "ip": "127.0.0.1", "port": 8788 }
+}

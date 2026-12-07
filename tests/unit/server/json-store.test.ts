@@ -297,3 +297,30 @@ describe("json store", () => {
     expect(fs.readFileSync(storeFile(), "utf-8")).toBe(before);
   });
 });
+
+describe("json store on Cloudflare Workers", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  });
+
+  test("keeps everything in memory and never calls fs", async () => {
+    vi.stubGlobal("navigator", { userAgent: "Cloudflare-Workers" });
+    vi.resetModules();
+    const forbidden = ["readFileSync", "writeFileSync", "mkdirSync", "renameSync", "rmSync"] as const;
+    const spies = forbidden.map((name) =>
+      vi.spyOn(fs, name).mockImplementation(() => {
+        throw new Error(`fs.${name} called on Workers`);
+      })
+    );
+    const store = await import("@/server/repos/json/store");
+    const a = sid();
+    const record = ownRecord();
+    store.addIntake(a, record);
+    expect(store.listIntakes(a).map((i) => i.id)).toContain(record.id);
+    expect(store.updateSalonPolicy(a, { cancellationHours: 36 }).cancellationHours).toBe(36);
+    expect(store.getSalonConfig(a).cancellationHours).toBe(36);
+    for (const spy of spies) expect(spy).not.toHaveBeenCalled();
+  });
+});

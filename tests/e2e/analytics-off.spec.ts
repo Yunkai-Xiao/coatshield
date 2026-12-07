@@ -1,5 +1,5 @@
-// Outside Vercel (this suite builds with VERCEL_ENV empty) the analytics components are not
-// rendered: no script is requested, no beacon is sent, and the marketing pages log no errors.
+// No analytics script is rendered on any host: no script is requested, no beacon is sent, and
+// the marketing pages log no errors.
 import { expect, test } from "@playwright/test";
 import { blockExternalRequests } from "./helpers";
 
@@ -33,6 +33,12 @@ for (const { path, checkConsole } of PAGES) {
     expect(requested.filter((u) => u.pathname.startsWith("/_vercel/")).map(String)).toEqual([]);
     expect(requested.filter((u) => u.hostname === "va.vercel-scripts.com").map(String)).toEqual([]);
     await expect(page.locator('script[src*="/_vercel/"], script[src*="vercel-scripts.com"]')).toHaveCount(0);
+    expect(
+      requested
+        .filter((u) => u.hostname === "cloudflareinsights.com" || u.hostname.endsWith(".cloudflareinsights.com"))
+        .map(String)
+    ).toEqual([]);
+    await expect(page.locator('script[src*="cloudflareinsights.com"]')).toHaveCount(0);
     const globals = await page.evaluate(() => {
       const w = window as unknown as Record<string, unknown>;
       return { va: typeof w.va, si: typeof w.si };

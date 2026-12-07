@@ -12,7 +12,9 @@ const nextConfig: NextConfig = {
     globalNotFound: true,
   },
   // The Postgres driver is loaded with Node's own import at run time, not bundled (it is not on
-  // Next's automatic list, unlike `pg`). Only src/server/repos/postgres/** imports it.
+  // Next's automatic list, unlike `pg`). Only src/server/repos/postgres/** imports it. On
+  // Cloudflare Workers the OpenNext build uses the package's `workerd` export for packages listed
+  // here.
   serverExternalPackages: ["postgres"],
   // English marketing pages are unprefixed; /en URLs would be duplicates.
   async redirects() {
@@ -35,9 +37,8 @@ const nextConfig: NextConfig = {
   },
   // Private and API routes carry noindex as a header too (robots.txt does not block them,
   // so crawlers can see it).
-  // Every response sets Referrer-Policy: strict-origin, so no request (including the analytics
-  // scripts and beacons, and `document.referrer` on the next page) carries a path or query
-  // string such as /demo?selected=<intake id>; only the origin is sent.
+  // Every response sets Referrer-Policy: strict-origin, so no request (including
+  // `document.referrer` on the next page) carries a path or query string such as /demo?selected=<intake id>; only the origin is sent.
   async headers() {
     return [
       { source: "/:path*", headers: [{ key: "Referrer-Policy", value: "strict-origin" }] },

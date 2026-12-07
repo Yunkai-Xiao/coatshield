@@ -4,8 +4,7 @@ import "../globals.css";
 import { fontClassName } from "@/lib/fonts";
 import { LocaleProvider } from "@/components/LocaleProvider";
 import { SalonHeader } from "@/components/SalonHeader";
-import { VercelInsights } from "@/components/VercelInsights";
-import { ANALYTICS_ENABLED, SITE_URL } from "@/lib/seo/site";
+import { SITE_URL } from "@/lib/seo/site";
 
 export const metadata: Metadata = { metadataBase: new URL(SITE_URL), ...NOINDEX };
 
@@ -23,7 +22,6 @@ export default function SalonRootLayout({
           <SalonHeader />
           <main>{children}</main>
         </LocaleProvider>
-        {ANALYTICS_ENABLED && <VercelInsights />}
       </body>
     </html>
   );

@@ -441,6 +441,9 @@ const eslintConfig = defineConfig([
     "playwright-report/**",
     "playwright-report-auth/**",
     "test-results/**",
+    // Cloudflare Workers build output and Wrangler state.
+    ".open-next/**",
+    ".wrangler/**",
   ]),
 ]);
 

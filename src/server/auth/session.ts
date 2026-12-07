@@ -16,14 +16,20 @@ export interface AuthCookies {
   setNext(path: string): Promise<void>;
   /** Clears cs_login_next if present. */
   clearNext(): Promise<void>;
-  /** The client's address for rate limits: the first x-forwarded-for entry, else "unknown". */
+  /**
+   * The client's address for rate limits: `CF-Connecting-IP` on Cloudflare (there the first
+   * x-forwarded-for entry is client-supplied), else the first x-forwarded-for entry, else "unknown".
+   */
   clientIp(): Promise<string>;
 }
 
 const NEXT_MAX_AGE_S = 60 * 60;
 
 async function baseOptions() {
-  const secure = serverEnv.isVercel() || (await headers()).get("x-forwarded-proto") === "https";
+  const secure =
+    serverEnv.isVercel() ||
+    serverEnv.isCloudflare() ||
+    (await headers()).get("x-forwarded-proto") === "https";
   return { httpOnly: true, sameSite: "lax" as const, path: "/", secure };
 }
 
@@ -58,9 +64,12 @@ export function authCookies(): AuthCookies {
       store.set(LOGIN_NEXT_COOKIE, "", { ...(await baseOptions()), maxAge: 0 });
     },
     async clientIp() {
-      const forwarded = (await headers()).get("x-forwarded-for");
-      const first = forwarded?.split(",")[0]?.trim();
-      return first ? first.slice(0, 100) : "unknown";
+      const h = await headers();
+      const raw = serverEnv.isCloudflare()
+        ? h.get("cf-connecting-ip")
+        : h.get("x-forwarded-for")?.split(",")[0];
+      const ip = raw?.trim();
+      return ip ? ip.slice(0, 100) : "unknown";
     },
   };
 }

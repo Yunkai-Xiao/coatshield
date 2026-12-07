@@ -1,6 +1,6 @@
 # Vercel Web Analytics and Speed Insights
 
-- Status: approved (implementer, 2026-12-02; all open-question defaults accepted; both products already enabled in the Vercel dashboard by the implementer at the owner's request)
+- Status: superseded by docs/plans/2026-12-07-cloudflare-workers.md (analytics removed with the move off Vercel)
 - Date: 2026-12-02
 - Task: Add Vercel Web Analytics (`@vercel/analytics`) and Vercel Speed Insights (`@vercel/speed-insights`) to the site on the free Hobby plan. Code only; the owner enables both products in the Vercel dashboard.
 

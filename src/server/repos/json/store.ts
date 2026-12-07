@@ -8,6 +8,8 @@
 //
 // Not guaranteed (acceptable for a demo; Phase 3 replaces this with a database):
 // serverless instances each have their own /tmp, and a cold start wipes it.
+// On Cloudflare Workers there is no durable filesystem: the store lives in the isolate's memory
+// only (the demo fallback without DATABASE_URL; production uses Postgres) and never calls fs.
 import "server-only";
 import fs from "fs";
 import path from "path";
@@ -48,6 +50,7 @@ interface StoreData {
 }
 
 const IS_SERVERLESS = serverEnv.isServerless();
+const FS_AVAILABLE = !serverEnv.isCloudflare();
 const DATA_DIR = serverEnv.dataDirOverride() || (IS_SERVERLESS ? "/tmp" : path.join(process.cwd(), "data"));
 const STORE_FILE = path.join(DATA_DIR, "coatshield-store-v3.json");
 // The pre-sandbox store held every visitor's submissions in one shared file.
@@ -83,6 +86,7 @@ function isStoreData(value: unknown): value is StoreData {
 function removeLegacyStore(): void {
   if (globalThis.__coatshieldLegacyRemoved) return;
   globalThis.__coatshieldLegacyRemoved = true;
+  if (!FS_AVAILABLE) return;
   try {
     fs.rmSync(LEGACY_STORE_FILE, { force: true });
   } catch {
@@ -91,6 +95,11 @@ function removeLegacyStore(): void {
 }
 
 function writeFile(data: StoreData, serialized = JSON.stringify(data)): void {
+  if (!FS_AVAILABLE) {
+    // Memory only: the globalThis copy is authoritative.
+    globalThis.__coatshieldWriteFailed = true;
+    return;
+  }
   try {
     fs.mkdirSync(DATA_DIR, { recursive: true });
     const tmp = `${STORE_FILE}.tmp`;
@@ -107,7 +116,9 @@ function writeFile(data: StoreData, serialized = JSON.stringify(data)): void {
 function load(): StoreData {
   removeLegacyStore();
   let data: StoreData;
-  if (globalThis.__coatshieldWriteFailed && globalThis.__coatshieldStore) {
+  if (!FS_AVAILABLE) {
+    data = globalThis.__coatshieldStore ?? emptyStore();
+  } else if (globalThis.__coatshieldWriteFailed && globalThis.__coatshieldStore) {
     // The file is older than what this process already acknowledged to visitors.
     data = globalThis.__coatshieldStore;
   } else {

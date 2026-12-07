@@ -33,7 +33,7 @@ function serverEnv(dataDir: string): NodeJS.ProcessEnv {
     SUPABASE_PUBLISHABLE_KEY: "",
     AUTH_TEST_LOGIN_EMAIL: "",
     AUTH_TEST_LOGIN_PASSWORD: "",
-    // Analytics stays off (ANALYTICS_ENABLED), even if the shell or .env.local sets VERCEL_ENV.
+    // The build is indexable (IS_INDEXABLE_DEPLOYMENT), even if the shell sets VERCEL_ENV.
     VERCEL_ENV: "",
     COATSHIELD_DATA_DIR: dataDir,
     NEXT_TELEMETRY_DISABLED: "1",

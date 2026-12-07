@@ -1,12 +1,12 @@
 # Engineering & Product Handoff: Remaining Work & Next-Step Roadmap
 
-> **Purpose:** Complete handoff guide for the next engineer / collaborator taking over **GroomShield** (`https://github.com/Yunkai-Xiao/coatshield` · live at [https://coatshield.vercel.app](https://coatshield.vercel.app)).
+> **Purpose:** Complete handoff guide for the next engineer / collaborator taking over **GroomShield** (`https://github.com/Yunkai-Xiao/coatshield` · live at [https://groomshield.aokanalab.com](https://groomshield.aokanalab.com)).
 
 ---
 
 ## 1. Current State Snapshot (What Is Already Done & Live)
 
-### Working & Deployed MVP Features (`https://coatshield.vercel.app`)
+### Working & Deployed MVP Features (`https://groomshield.aokanalab.com`)
 - **4-Language UI & Content (`EN` · `中文` · `日本語` · `한국어`):** Instant client-side switcher persisted via `useSyncExternalStore` (`src/components/LocaleProvider.tsx`, `src/lib/i18n.ts`).
 - **White-Labeled Pet Parent 60s Intake (`/intake/[slug]`):**
   - Strict audience separation: renders a clean salon-only header (`src/components/Navbar.tsx`) and warm, zero-shame coat-care guidance (*"Extra-TLC Fluffy Coat"* instead of harsh red risk warnings).
@@ -63,11 +63,7 @@ tests/                                # Vitest: unit, services, repo contract, r
 
 - **Git Object Format (`sha256`):** When `Yunkai-Xiao/coatshield` was created on GitHub, it was initialized with Git's newer `extensions.objectformat=sha256` (`git rev-parse --show-object-format` outputs `sha256`).
   1. **Requires Git `>= 2.42`** locally when cloning `https://github.com/Yunkai-Xiao/coatshield.git`.
-  2. **Vercel Git Cloner:** Vercel's automatic GitHub webhook cloner currently fails on `sha256` repos (`There was a permanent problem cloning the repo`), so production deployments are currently pushed via **Vercel CLI**:
-     ```bash
-     npx vercel --prod
-     ```
-  3. **Optional 2-Minute Fix for Auto-Deploy on `git push`:** Create a fresh GitHub repository initialized with default **SHA-1** format, copy this working tree into `git init` (default SHA-1), push to the new repo, and re-link Vercel Project Settings → Git.
+  2. **Git integrations cannot clone it:** Vercel's and Cloudflare's GitHub cloners fail on `sha256` repos, so production is built and deployed from GitHub Actions instead: Actions → **Deploy (Cloudflare)** → Run workflow on `main` (`ref` empty, confirm `deploy`). Production is the Cloudflare Worker `groomshield` at https://groomshield.aokanalab.com; see `README.md` → Deploys and `docs/plans/2026-12-07-cloudflare-workers.md`.
 
 ---
 
@@ -171,8 +167,8 @@ create policy "Salon owner manage intakes" on public.intakes
 ---
 
 ### Priority 3 — Live Vision AI Keys, Rate Limiting & Notifications
-1. **Enable Real Multimodal LLM in Production (`Vercel → Settings → Environment Variables`):**
-   - Set `AI_PROVIDER=gemini` + `GEMINI_API_KEY=...` (or `openai` / `anthropic` — already implemented in `src/server/ai/provider.ts`!).
+1. **Enable Real Multimodal LLM in Production (GitHub → Settings → Environments → `production` → secrets; then deploy):**
+   - Set `AI_PROVIDER=gemini` + `GEMINI_API_KEY=...` (or `openai` / `anthropic` — already implemented in `src/server/ai/provider.ts`!). On Cloudflare, `AI_PROVIDER` is a plain var in `wrangler.jsonc` (`vars`, change it in a commit), and the key is a GitHub Environment secret that the deploy workflow uploads as a Worker secret.
    - Verify real OCR on uploaded Canadian/US vet vaccine invoices (`/api/verify-vaccine`) and real 4-language cut-note translation (`translateCustomNotes` in `src/server/ai/provider.ts`).
 2. **API Abuse & Cost Protection:**
    - Add IP rate-limiting (e.g., `@upstash/ratelimit` — 10 vision calls per IP per hour on `/api/analyze-coat`, `/api/detect-breed`, and `/api/verify-vaccine`) and payload size limits (`<= 2MB`).

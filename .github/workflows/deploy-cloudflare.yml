@@ -1,0 +1,154 @@
+name: Deploy (Cloudflare)
+
+# Builds the app with OpenNext and deploys it to the Cloudflare Worker `groomshield`, served at
+# https://groomshield.aokanalab.com (docs/plans/2026-12-07-cloudflare-workers.md). Run by hand
+# (Actions → Deploy (Cloudflare) → Run workflow) on `main`, after a green CI. The release order is
+# always: DB migrate (its own workflow), then deploy.
+#
+# Rolling back = running this workflow with `ref` set to an earlier commit of main: that code is
+# rebuilt and deployed with today's secrets and today's Hyperdrive config. (`wrangler rollback`
+# and the dashboard's rollback also restore that version's secrets, which can bring back a
+# rotated password or a removed key; use them only in an emergency, then re-run this workflow.)
+#
+# GitHub Environment `production` (deployments from `main` only):
+#   secrets:   CLOUDFLARE_API_TOKEN (owner-created; this account; Workers Scripts: Edit, Hyperdrive:
+#              Edit, and the zone aokanalab.com: Workers Routes: Edit), DATABASE_URL,
+#              DATABASE_MIGRATION_URL (Supabase session pooler: Hyperdrive's origin),
+#              AUTH_TEST_LOGIN_EMAIL, AUTH_TEST_LOGIN_PASSWORD; optional: SUPABASE_URL,
+#              SUPABASE_PUBLISHABLE_KEY, GEMINI_API_KEY, OPENAI_API_KEY, ANTHROPIC_API_KEY
+#   variables: CLOUDFLARE_ACCOUNT_ID, GOOGLE_SITE_VERIFICATION, BING_SITE_VERIFICATION
+# No step prints a value. The token is given only to the steps that call Cloudflare (the build
+# and npm scripts never see it). It can change any Worker in the account: wrangler.jsonc (guarded
+# by tests/unit/wrangler-config.test.ts) is the only thing that says which one.
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Commit of main to deploy (empty: the current main). An earlier commit rolls back."
+        type: string
+        required: false
+        default: ""
+      confirm:
+        description: 'Type "deploy" to confirm'
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-cloudflare
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: inputs.confirm == 'deploy' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 20
+    env:
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      NEXT_TELEMETRY_DISABLED: "1"
+      SITE: https://groomshield.aokanalab.com
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      # The release scripts (Hyperdrive, secrets, live checks) always come from main as this run
+      # sees it, also when an older commit is deployed. They use only Node built-ins.
+      - name: Release scripts from main
+        run: git worktree add --detach "$RUNNER_TEMP/release" "$GITHUB_SHA"
+      # Only commits on main are deployed; an empty ref is main as this run sees it.
+      - name: Check out the commit to deploy
+        env:
+          REF: ${{ inputs.ref }}
+        run: |
+          if [ -n "$REF" ]; then
+            if ! printf '%s' "$REF" | grep -Eq '^[0-9a-f]{7,64}$'; then echo "::error::ref must be a commit hash"; exit 1; fi
+            git merge-base --is-ancestor "$REF" "$GITHUB_SHA" || { echo "::error::$REF is not a commit of main"; exit 1; }
+            git checkout --detach "$REF"
+          fi
+          echo "Deploying $(git rev-parse HEAD)" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+
+      - name: Build the Worker
+        run: npx opennextjs-cloudflare build
+        env:
+          NEXT_PUBLIC_SITE_URL: ${{ env.SITE }}
+          NEXT_PUBLIC_SIGN_IN_ENABLED: "1"
+          GOOGLE_SITE_VERIFICATION: ${{ vars.GOOGLE_SITE_VERIFICATION }}
+          BING_SITE_VERIFICATION: ${{ vars.BING_SITE_VERIFICATION }}
+          AI_PROVIDER: demo
+
+      - name: Built for the right origin
+        run: |
+          robots=.next/server/app/robots.txt.body
+          sitemap=.next/server/app/sitemap.xml.body
+          for f in "$robots" "$sitemap"; do
+            if [ ! -f "$f" ]; then echo "::error::$f not found (prerender file names changed?)"; exit 1; fi
+          done
+          grep -q "$SITE/sitemap.xml" "$robots" || { echo "::error::robots.txt does not name $SITE"; exit 1; }
+          if grep -q "localhost:3000" "$sitemap"; then echo "::error::sitemap.xml names localhost"; exit 1; fi
+
+      # After the build passed, so a failed build changes nothing in Cloudflare. A new database
+      # origin gets its own config, bound only to the Worker deployed below.
+      - name: Hyperdrive config
+        run: node "$RUNNER_TEMP/release/scripts/ensure-hyperdrive.mjs" wrangler.jsonc
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          HYPERDRIVE_ORIGIN_URL: ${{ secrets.DATABASE_MIGRATION_URL }}
+
+      - name: Write the Worker's secrets file
+        run: node "$RUNNER_TEMP/release/scripts/write-worker-secrets.mjs" "$RUNNER_TEMP/worker-secrets.json"
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          AUTH_TEST_LOGIN_EMAIL: ${{ secrets.AUTH_TEST_LOGIN_EMAIL }}
+          AUTH_TEST_LOGIN_PASSWORD: ${{ secrets.AUTH_TEST_LOGIN_PASSWORD }}
+          GOOGLE_SITE_VERIFICATION: ${{ vars.GOOGLE_SITE_VERIFICATION }}
+          BING_SITE_VERIFICATION: ${{ vars.BING_SITE_VERIFICATION }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+
+      # Before the upload: --secrets-file keeps every Worker secret it does not name, so a managed
+      # secret that is now empty here (a removed test login, an unset AI key) is deleted from the
+      # running Worker first. If anything below fails, it stays deleted.
+      - name: Remove secrets no longer set
+        run: node "$RUNNER_TEMP/release/scripts/prune-worker-secrets.mjs"
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          AUTH_TEST_LOGIN_EMAIL: ${{ secrets.AUTH_TEST_LOGIN_EMAIL }}
+          AUTH_TEST_LOGIN_PASSWORD: ${{ secrets.AUTH_TEST_LOGIN_PASSWORD }}
+          GOOGLE_SITE_VERIFICATION: ${{ vars.GOOGLE_SITE_VERIFICATION }}
+          BING_SITE_VERIFICATION: ${{ vars.BING_SITE_VERIFICATION }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+
+      # The adapter starts Wrangler's local platform proxy before uploading, which needs a local
+      # connection string for every Hyperdrive binding. Nothing connects to it; the deployed Worker
+      # uses the config id written above.
+      - name: Deploy
+        run: npx opennextjs-cloudflare deploy --secrets-file "$RUNNER_TEMP/worker-secrets.json"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE: postgres://unused:unused@127.0.0.1:1/unused
+
+      - name: Remove the secrets file
+        if: always()
+        run: rm -f "$RUNNER_TEMP/worker-secrets.json"
+
+      # The first deploy waits for the custom domain's certificate.
+      - name: Live checks
+        run: >-
+          node "$RUNNER_TEMP/release/scripts/smoke-site.mjs" --base "$SITE" --expect-store postgres
+          --expect-origin "$SITE" --origin-check --wait 600

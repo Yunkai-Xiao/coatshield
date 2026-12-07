@@ -20,15 +20,18 @@
     "db:seed": "tsx scripts/db/seed-demo.ts",
     "db:audit": "tsx scripts/db/audit.ts",
     "smoke:db": "node scripts/smoke-db.mjs",
-    "ui:snapshots": "node scripts/ui/snapshots.mjs"
+    "ui:snapshots": "node scripts/ui/snapshots.mjs",
+    "cf:build": "opennextjs-cloudflare build",
+    "cf:preview": "opennextjs-cloudflare preview",
+    "cf:deploy": "opennextjs-cloudflare deploy",
+    "smoke:site": "node scripts/smoke-site.mjs"
   },
   "dependencies": {
+    "@opennextjs/cloudflare": "^1.20.20",
     "@tensorflow-models/coco-ssd": "^2.2.3",
     "@tensorflow-models/mobilenet": "^2.1.1",
     "@tensorflow/tfjs": "^4.22.0",
     "@types/qrcode": "^1.5.6",
-    "@vercel/analytics": "^2.0.1",
-    "@vercel/speed-insights": "^2.1.1",
     "lucide-react": "^1.84.0",
     "next": "16.4.6",
     "postgres": "^4.2.0",
@@ -46,6 +49,7 @@
     "eslint-config-next": "16.4.6",
     "tsx": "^4.23.15",
     "typescript": "^5",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "wrangler": "^4.171.1"
   }
 }

@@ -3,9 +3,18 @@ import { serverEnv } from "@/server/config/env";
 
 afterEach(() => {
   vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
 });
 
 describe("serverEnv", () => {
+  test("isCloudflare follows the Workers user agent", () => {
+    expect(serverEnv.isCloudflare()).toBe(false);
+    vi.stubGlobal("navigator", { userAgent: "Cloudflare-Workers" });
+    expect(serverEnv.isCloudflare()).toBe(true);
+    vi.stubGlobal("navigator", { userAgent: "Node.js/24" });
+    expect(serverEnv.isCloudflare()).toBe(false);
+  });
+
   test("aiProvider defaults to demo and is lower-cased", () => {
     vi.stubEnv("AI_PROVIDER", "");
     expect(serverEnv.aiProvider()).toBe("demo");

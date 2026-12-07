@@ -1,6 +1,6 @@
 // The real route handlers on Postgres (DATABASE_URL pointed at the test database, which global
 // setup migrated and seeded with the demo salon). Same visitor-facing behaviour as the JSON
-// store, plus what the JSON store lacks on Vercel: a second instance sees the same cards.
+// store, plus what the JSON store lacks on a serverless host: a second instance sees the same cards.
 import { afterAll, beforeAll, expect, test, vi } from "vitest";
 import type { IntakeRecord, SalonConfig } from "@/lib/types";
 import { DEMO_SALON_ID } from "@/server/demo/seed-data";

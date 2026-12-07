@@ -1,7 +1,8 @@
 import "server-only";
 
-// The only file in src/server that reads process.env (lint enforces this). Values are read at
-// call time, so tests and serverless instances see the current environment.
+// The only file in src/server that reads process.env or detects the runtime (lint enforces the
+// process.env part). Values are read at call time, so tests and serverless instances see the
+// current environment.
 
 export type AiKeyProvider = "gemini" | "openai" | "anthropic";
 
@@ -41,6 +42,10 @@ export const serverEnv = {
   isServerless(): boolean {
     return Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
   },
+  /** True inside the Cloudflare Workers runtime (workerd), deployed or under `wrangler dev`. */
+  isCloudflare(): boolean {
+    return typeof navigator !== "undefined" && navigator.userAgent === "Cloudflare-Workers";
+  },
   /**
    * The runtime Postgres connection string (the pooled one). Unset or empty: the JSON demo store.
    * A secret: never log it, never put it in an error message.
@@ -55,7 +60,10 @@ export const serverEnv = {
   supabaseUrl(): string | undefined {
     return process.env.SUPABASE_URL || undefined;
   },
-  /** The Supabase publishable (or legacy anon) key. Public by design; entered by the owner in Vercel. */
+  /**
+   * The Supabase publishable (or legacy anon) key. Public by design; entered by the owner in the
+   * host (the GitHub Environment `production` for the Worker).
+   */
   supabasePublishableKey(): string | undefined {
     return process.env.SUPABASE_PUBLISHABLE_KEY || undefined;
   },
@@ -70,7 +78,7 @@ export const serverEnv = {
   authTestLoginPassword(): string | undefined {
     return process.env.AUTH_TEST_LOGIN_PASSWORD || undefined;
   },
-  /** Tests only: redirects the demo store. Must stay unset on Vercel. */
+  /** Tests only: redirects the demo store. Must stay unset in production. */
   dataDirOverride(): string | undefined {
     return process.env.COATSHIELD_DATA_DIR || undefined;
   },

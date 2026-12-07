@@ -68,6 +68,7 @@ export default async function globalSetup(config: FullConfig): Promise<() => Pro
     GEMINI_MODEL: "",
     OPENAI_MODEL: "",
     ANTHROPIC_MODEL: "",
+    // The build is indexable (IS_INDEXABLE_DEPLOYMENT), even if the shell sets VERCEL_ENV.
     VERCEL_ENV: "",
     NEXT_TELEMETRY_DISABLED: "1",
   };

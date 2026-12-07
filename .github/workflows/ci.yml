@@ -121,3 +121,76 @@ jobs:
             playwright-report-auth/
           retention-days: 7
           if-no-files-found: ignore
+
+  # The Cloudflare Workers build (docs/plans/2026-12-07-cloudflare-workers.md): builds the Worker
+  # with OpenNext, checks its size, and runs it on workerd (wrangler dev) against this job's own
+  # Postgres through the Hyperdrive binding with scripts/smoke-site.mjs (including the 413 body
+  # guard). No secret and no Cloudflare credential.
+  worker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: coatshield_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres -h 127.0.0.1 -d coatshield_test" --health-interval 5s
+          --health-timeout 5s --health-retries 10
+    env:
+      AI_PROVIDER: demo
+      NEXT_TELEMETRY_DISABLED: "1"
+      TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/coatshield_test
+      # Build-time values, as in the deploy workflow.
+      NEXT_PUBLIC_SITE_URL: https://groomshield.aokanalab.com
+      NEXT_PUBLIC_SIGN_IN_ENABLED: "1"
+      # wrangler dev gives the HYPERDRIVE binding this connection string, so the Worker takes the
+      # same Hyperdrive code path as in production, against this job's Postgres.
+      CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE: postgres://postgres:postgres@127.0.0.1:5432/coatshield_test
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Migrate
+        run: npm run db:migrate
+        env:
+          DATABASE_MIGRATION_URL: ${{ env.TEST_DATABASE_URL }}
+      - name: Seed
+        run: npm run db:seed
+        env:
+          DATABASE_MIGRATION_URL: ${{ env.TEST_DATABASE_URL }}
+      - name: Build the Worker
+        run: npx opennextjs-cloudflare build
+      # The intake page's client component lazy-loads TensorFlow in the browser. Next also compiles
+      # client components for server rendering, so those dynamic-import targets sit unused in
+      # .next/server/chunks/ssr (never executed on the server). Server-only code (route handlers
+      # and the shared server chunks) must never contain it.
+      - name: Server-only code has no browser-only models
+        run: |
+          hits=$(grep -l "@tensorflow\|registerKernel" .next/server/chunks/*.js 2>/dev/null; grep -rl "@tensorflow\|registerKernel" .next/server/app/api 2>/dev/null) || true
+          if [ -n "$hits" ]; then echo "::error::TensorFlow in server-only code:"; echo "$hits"; exit 1; fi
+          echo "server-only chunks and API routes are clean"
+      - name: Bundle size
+        # OPEN_NEXT_DEPLOY stops Wrangler from handing `deploy` over to `opennextjs-cloudflare
+        # deploy` (which would populate a remote cache); with --dry-run nothing is uploaded.
+        env:
+          OPEN_NEXT_DEPLOY: "true"
+        run: |
+          set -o pipefail
+          npx wrangler deploy --dry-run --outdir "$RUNNER_TEMP/worker-bundle" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Run on workerd
+        run: |
+          # DATABASE_URL only switches Postgres on; it points nowhere, so a Worker that fell back
+          # from the Hyperdrive binding to it would fail the checks below.
+          printf 'DATABASE_URL=postgres://unused:unused@127.0.0.1:1/unused\n' > .dev.vars
+          npm run cf:preview > "$RUNNER_TEMP/preview.log" 2>&1 &
+          node scripts/smoke-site.mjs --base http://127.0.0.1:8788 --expect-store postgres \
+            --expect-origin https://groomshield.aokanalab.com --write --wait 180
+      - name: Preview log
+        if: failure()
+        run: cat "$RUNNER_TEMP/preview.log" || true
