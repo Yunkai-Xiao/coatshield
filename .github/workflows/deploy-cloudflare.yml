@@ -12,7 +12,8 @@ name: Deploy (Cloudflare)
 #
 # GitHub Environment `production` (deployments from `main` only):
 #   secrets:   CLOUDFLARE_API_TOKEN (owner-created; this account; Workers Scripts: Edit, Hyperdrive:
-#              Edit, and the zone aokanalab.com: Workers Routes: Edit), DATABASE_URL,
+#              Edit, and the zone aokanalab.com: Workers Routes: Edit), DATABASE_URL (optional:
+#              on Workers it only switches Postgres on, and defaults to DATABASE_MIGRATION_URL),
 #              DATABASE_MIGRATION_URL (Supabase session pooler: Hyperdrive's origin),
 #              AUTH_TEST_LOGIN_EMAIL, AUTH_TEST_LOGIN_PASSWORD; optional: SUPABASE_URL,
 #              SUPABASE_PUBLISHABLE_KEY, GEMINI_API_KEY, OPENAI_API_KEY, ANTHROPIC_API_KEY
@@ -105,7 +106,7 @@ jobs:
       - name: Write the Worker's secrets file
         run: node "$RUNNER_TEMP/release/scripts/write-worker-secrets.mjs" "$RUNNER_TEMP/worker-secrets.json"
         env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL || secrets.DATABASE_MIGRATION_URL }}
           AUTH_TEST_LOGIN_EMAIL: ${{ secrets.AUTH_TEST_LOGIN_EMAIL }}
           AUTH_TEST_LOGIN_PASSWORD: ${{ secrets.AUTH_TEST_LOGIN_PASSWORD }}
           GOOGLE_SITE_VERIFICATION: ${{ vars.GOOGLE_SITE_VERIFICATION }}
@@ -122,7 +123,7 @@ jobs:
       - name: Remove secrets no longer set
         run: node "$RUNNER_TEMP/release/scripts/prune-worker-secrets.mjs"
         env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL || secrets.DATABASE_MIGRATION_URL }}
           AUTH_TEST_LOGIN_EMAIL: ${{ secrets.AUTH_TEST_LOGIN_EMAIL }}
           AUTH_TEST_LOGIN_PASSWORD: ${{ secrets.AUTH_TEST_LOGIN_PASSWORD }}
           GOOGLE_SITE_VERIFICATION: ${{ vars.GOOGLE_SITE_VERIFICATION }}
